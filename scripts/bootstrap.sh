@@ -9,7 +9,7 @@ mkdir -p "$ROOT/.build"
 archive="${MZN_ARCHIVE:-$ROOT/.build/$name}"
 if [[ ! -f "$archive" ]]; then
   [[ -z "${MZN_ARCHIVE:-}" ]] || { echo "Archive does not exist" >&2; exit 2; }
-  curl --fail --location --retry 2 --connect-timeout 20 \
+  curl --fail --location --retry 2 --connect-timeout 20 --continue-at - --max-time 240 \
     "https://github.com/MiniZinc/libminizinc/releases/download/$version/$name" -o "$archive.part"
   mv -- "$archive.part" "$archive"
 fi

@@ -61,3 +61,60 @@ and makespan 8. Its actual schedule is one of potentially several
 equally optimal schedules. The pinned Gecode suite remains the release
 gate. A solver that returns only an intermediate or incomplete result
 cannot establish optimality.
+
+## Verified plans and evidence
+
+The Linux launcher accepts either strict single-pool or heterogeneous-pool
+JSON. Each instance is validated before invoking the native solver; invalid
+types, duplicate fields, impossible windows, unsafe integer bounds and
+nonregular files fail without output. A complete native terminal optimum
+is required before a schedule is exported, and each schedule is independently
+checked for job windows, precedence, resource constraints, load and charge.
+
+```sh
+./bin/loadline solve fixtures/night.json > receipt.json
+./bin/loadline verify fixtures/night.json receipt.json
+./bin/loadline solve fixtures/pools.json > pool-receipt.json
+./bin/loadline verify fixtures/pools.json pool-receipt.json
+```
+
+The receipt binds the canonical decoded input, exact model bytes, solver
+configuration name, result and digest. Pass an independently obtained
+`--expected-sha256` to verify a specific expected receipt. Offline verification
+establishes feasibility and arithmetic, not independent proof of global
+optimality, authenticity, or infeasibility. A solver-established infeasible
+result exits 3 without a schedule; invalid/incomplete/timed-out runs exit 2
+without a receipt. Exit 0 means a native complete optimum or verified feasible
+witness, depending on subcommand.
+
+The pool format replaces `cpu_capacity` and `memory_capacity` with explicit
+pool-by-slot capacity matrices, declares `pools` and a job-by-pool binary
+eligibility matrix. Jobs choose one eligible pool for their complete window.
+CPU and memory are local per pool, with globally bounded power and shared
+tariffs. Zero capacity can represent pool-specific maintenance.
+
+For a controlled single-pool tariff sensitivity comparison, create a second
+instance with only its tariff vector changed, then run:
+
+```sh
+./bin/loadline compare fixtures/night.json alternative.json
+```
+
+Both plans are optimized natively and the old plan is repriced under the
+new tariff, revealing modeled charge differences rather than measured savings.
+Non-tariff changes intentionally reject the paired comparison.
+
+```sh
+make package
+(cd dist && sha256sum -c SHA256SUMS)
+tar -xzf dist/loadline-source.tar.gz -C /path/to/install
+cd /path/to/install/loadline
+make bootstrap
+make test
+./bin/loadline solve fixtures/night.json
+```
+
+The deterministic source archive excludes runtime binaries, VCS data and
+untracked files. A separately downloaded or supplied pinned runtime is needed
+for solving, but receipt feasibility verification is Python-only. Linux x86-64
+GNU is the preview target; no other platform has been verified.

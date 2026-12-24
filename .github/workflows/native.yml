@@ -19,3 +19,22 @@ jobs:
       - run: make bootstrap
       - run: make test
       - run: make demo
+
+      - run: make demo-pools
+      - name: Verify reproducible source archive and relocated native install
+        run: |
+          make package
+          (cd dist && sha256sum -c SHA256SUMS)
+          temp=$(mktemp -d)
+          tar -xzf dist/loadline-source.tar.gz -C "$temp"
+          runtime=$(realpath .build/runtime/bin/minizinc)
+          (cd "$temp/loadline" && make test MZN="$runtime" && make package)
+          cmp dist/loadline-source.tar.gz "$temp/loadline/dist/loadline-source.tar.gz"
+          ln -s "$temp/loadline/bin/loadline" "$temp/cli"
+          (cd "$temp" && MZN="$runtime" ./cli solve loadline/fixtures/pools.json > receipt.json)
+          (cd "$temp" && ./cli verify loadline/fixtures/pools.json receipt.json)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loadline-source
+          path: dist/
+          retention-days: 14

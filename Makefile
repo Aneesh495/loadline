@@ -2,11 +2,16 @@ PYTHON ?= python3
 MZN ?= $(CURDIR)/.build/runtime/bin/minizinc
 MZN_SOLVER ?= gecode
 MZN_VERSION ?= 2.11.1
-.PHONY: bootstrap test demo
+.PHONY: bootstrap test demo demo-pools package
 bootstrap:
 	./scripts/bootstrap.sh
 test:
 	@"$(MZN)" --version | grep -F 'version $(MZN_VERSION)'
 	MZN="$(MZN)" MZN_SOLVER="$(MZN_SOLVER)" $(PYTHON) -m unittest discover -s tests -v
 demo:
-	"$(MZN)" --solver "$(MZN_SOLVER)" models/plan.mzn fixtures/night.json
+	MZN="$(MZN)" MZN_SOLVER="$(MZN_SOLVER)" $(PYTHON) scripts/plan.py solve fixtures/night.json
+demo-pools:
+	MZN="$(MZN)" MZN_SOLVER="$(MZN_SOLVER)" $(PYTHON) scripts/plan.py solve fixtures/pools.json
+package:
+	$(PYTHON) scripts/package_source.py dist/loadline-source.tar.gz
+	cd dist && sha256sum loadline-source.tar.gz > SHA256SUMS

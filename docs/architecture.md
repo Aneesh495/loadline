@@ -29,3 +29,18 @@ then the last occupied slot. Exact arithmetic is used.
 
 The first version is a planning workbench, not an online job dispatcher.
 No third-party workload or tariff data is required.
+
+## Implemented workbench boundary
+
+Both native models return strictly framed solutions. Python validates input
+shape and bounds before starting the solver, limits execution time and output,
+and verifies every reported witness using direct slot sums/difference arrays.
+Global optimality is stated only by a complete solver terminal status;
+tiny exhaustive oracles compare independent ordered pairs. MiniZinc owns all
+selection decisions, including pool assignment. Receipts bind canonical
+input and model bytes without claiming signatures or independent optimality.
+Offline verification does not need an optimizer. Single-pool paired tariff
+analysis reprices available witnesses under both objectives, without changing
+resource assumptions or dispatching work. The fixed source-only packaging
+manifest and hosted detached-install check keep reproducibility separate from
+runtime download.
