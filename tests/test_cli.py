@@ -55,3 +55,17 @@ class CliTests(unittest.TestCase):
             failed=self.call("solve",p)
             self.assertEqual(failed.returncode,2)
             self.assertEqual(failed.stdout,"")
+
+    def test_pool_receipt_binds_model_and_assignment(self):
+        from test_pool_plan import fixture
+        with tempfile.TemporaryDirectory() as root:
+            p=Path(root)/"pool.json"
+            p.write_text(json.dumps(fixture()|{"eligible":[[1,0],[0,1]],"tariff":[0,1,9]}))
+            result=self.call("solve",p)
+            self.assertEqual(result.returncode,0,result.stderr)
+            receipt=json.loads(result.stdout)
+            self.assertEqual(receipt["result"]["solution"]["pools"],[1,2])
+            self.assertEqual(receipt["model_sha256"],hashlib.sha256((ROOT/"models/pools.mzn").read_bytes()).hexdigest())
+            r=Path(root)/"receipt.json";r.write_text(result.stdout)
+            self.assertEqual(self.call("verify",p,r).returncode,0)
+            self.assertEqual(self.call("verify",FIXTURE,r).returncode,2)

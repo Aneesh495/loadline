@@ -8,11 +8,18 @@ import os
 from pathlib import Path
 import sys
 
-from instance import read_bounded_text, read_instance, require, strict_json
+from instance import read_bounded_text, require, strict_json, validate
 from transport import ROOT, solve, verify_schedule
 from sensitivity import compare
+from pool_transport import validate_pool, solve_pool, verify_pool_schedule
 
-MODEL=ROOT/"models/plan.mzn"
+def model_for(data):
+    return ROOT/("models/pools.mzn" if "pools" in data else "models/plan.mzn")
+
+
+def read_input(path):
+    data=strict_json(read_bounded_text(path))
+    return validate_pool(data) if isinstance(data,dict) and "pools" in data else validate(data)
 
 
 def canonical(data):
@@ -25,7 +32,7 @@ def sha(data):
 
 def make_receipt(data,result,solver):
     payload={"format":"loadline-plan-v1","instance_sha256":sha(canonical(data)),
-             "model_sha256":sha(MODEL.read_bytes()),"solver":solver,"result":result}
+             "model_sha256":sha(model_for(data).read_bytes()),"solver":solver,"result":result}
     return payload|{"receipt_sha256":sha(canonical(payload))}
 
 
@@ -37,11 +44,12 @@ def verify_receipt(data,receipt,expected=None):
     require(receipt["receipt_sha256"]==sha(canonical(payload)),"receipt digest mismatch")
     require(expected is None or receipt["receipt_sha256"]==expected,"expected receipt digest mismatch")
     require(receipt["instance_sha256"]==sha(canonical(data)),"instance digest mismatch")
-    require(receipt["model_sha256"]==sha(MODEL.read_bytes()),"model digest mismatch")
+    require(receipt["model_sha256"]==sha(model_for(data).read_bytes()),"model digest mismatch")
     result=receipt["result"]
     require(isinstance(result,dict) and set(result)=={"status","solution"} and result["status"]=="optimal",
             "no independently verifiable feasible witness")
-    verify_schedule(data,result["solution"])
+    verifier=verify_pool_schedule if "pools" in data else verify_schedule
+    verifier(data,result["solution"])
     return {"witness_verified":True,"optimality_independently_proven":False,
             "receipt_sha256":receipt["receipt_sha256"]}
 
@@ -66,13 +74,16 @@ def main(argv=None):
     check.add_argument("--expected-sha256")
     args=parser.parse_args(argv)
     try:
-        data=read_instance(args.instance)
+        data=read_input(args.instance)
         if args.command=="solve":
-            result=solve(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout)
+            solver=solve_pool if "pools" in data else solve
+            result=solver(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout)
             report=make_receipt(data,result,args.solver)
             status=0 if result["status"]=="optimal" else 3
         elif args.command=="compare":
-            report=compare(data,read_instance(args.alternative),mzn=args.mzn,solver=args.solver,timeout=args.timeout)
+            other=read_input(args.alternative)
+            require("pools" not in data and "pools" not in other,"tariff comparison currently supports single-pool inputs")
+            report=compare(data,other,mzn=args.mzn,solver=args.solver,timeout=args.timeout)
             status=0 if report["status"]=="optimal" else 3
         else:
             report=verify_receipt(data,strict_json(read_bounded_text(args.receipt)),args.expected_sha256)
