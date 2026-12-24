@@ -118,3 +118,14 @@ The deterministic source archive excludes runtime binaries, VCS data and
 untracked files. A separately downloaded or supplied pinned runtime is needed
 for solving, but receipt feasibility verification is Python-only. Linux x86-64
 GNU is the preview target; no other platform has been verified.
+
+## Release provenance
+
+The declared preview is published only from an owned main-branch push that
+changes the release declaration, after the reusable pinned native verification
+job passes. The publish job takes the same-run verified archive, rebuilds it
+from the exact source commit, compares both archive and checksum, creates the
+prerelease, verifies the tag, and downloads the assets to compare their bytes.
+It never rewrites an existing tag or replaces an existing partial release.
+This supports reproducible source distribution, not a cryptographic identity
+signature or an assertion about untested platforms.
