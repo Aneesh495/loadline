@@ -55,8 +55,8 @@ def verify_schedule(data, solution):
     return charge,makespan
 
 
-def parse_result(data, text):
-    validate(data)
+def parse_result(data, text, *, validator=validate, verifier=verify_schedule):
+    validator(data)
     require(isinstance(text,str) and len(text.encode("utf-8")) <= MAX_OUTPUT,"solver output exceeds limit")
     lines=text.strip().splitlines()
     require(bool(lines),"missing solver terminal result")
@@ -70,7 +70,7 @@ def parse_result(data, text):
     for i in range(0,len(rows),2):
         require(rows[i+1]=="----------","invalid solution separator")
         candidate=strict_json(rows[i])
-        score=verify_schedule(data,candidate)
+        score=verifier(data,candidate)
         require(previous is None or score<=previous,"solver solution objective increased")
         previous=score
         best=candidate
@@ -78,7 +78,12 @@ def parse_result(data, text):
 
 
 def solve(data, *, mzn="minizinc", solver="gecode", timeout=30):
-    validate(data)
+    return solve_model(data,mzn=mzn,solver=solver,timeout=timeout,
+                       model=ROOT/"models/plan.mzn",validator=validate,verifier=verify_schedule)
+
+
+def solve_model(data, *, mzn, solver, timeout, model, validator, verifier):
+    validator(data)
     require(type(timeout) is int and 1<=timeout<=120,"invalid solver timeout")
     require(solver in ("gecode","coin-bc"),"unsupported solver")
     with tempfile.TemporaryDirectory(prefix="loadline-") as root:
@@ -87,7 +92,7 @@ def solve(data, *, mzn="minizinc", solver="gecode", timeout=30):
         snapshot.write_text(json.dumps(data,separators=(",",":")),encoding="utf-8")
         # Native command line is a fixed token vector, not a shell.
         with tempfile.TemporaryFile() as out,tempfile.TemporaryFile() as err:
-            proc=subprocess.Popen([mzn,"--solver",solver,str(ROOT/"models/plan.mzn"),str(snapshot)],
+            proc=subprocess.Popen([mzn,"--solver",solver,str(model),str(snapshot)],
                                   stdout=out,stderr=err)
             deadline=time.monotonic()+timeout
             try:
@@ -101,7 +106,7 @@ def solve(data, *, mzn="minizinc", solver="gecode", timeout=30):
                         "solver output exceeds limit")
                 require(proc.returncode==0,"solver exited unsuccessfully")
                 out.seek(0)
-                return parse_result(data,out.read(MAX_OUTPUT+1).decode("utf-8"))
+                return parse_result(data,out.read(MAX_OUTPUT+1).decode("utf-8"),validator=validator,verifier=verifier)
             finally:
                 if proc.poll() is None:
                     proc.kill()
