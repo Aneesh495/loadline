@@ -72,7 +72,7 @@ def parse_instance(text):
     return validate(strict_json(text))
 
 
-def read_instance(path):
+def read_bounded_text(path):
     path = Path(path)
     initial = path.lstat()
     require(stat.S_ISREG(initial.st_mode), "instance must be a regular file")
@@ -84,4 +84,8 @@ def read_instance(path):
         require(current.st_size <= MAX_BYTES, "instance exceeds byte limit")
         raw = stream.read(MAX_BYTES+1)
     require(len(raw) == current.st_size and len(raw) <= MAX_BYTES, "instance size changed")
-    return parse_instance(raw.decode("utf-8"))
+    return raw.decode("utf-8")
+
+
+def read_instance(path):
+    return parse_instance(read_bounded_text(path))
