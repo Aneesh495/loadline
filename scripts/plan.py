@@ -10,6 +10,7 @@ import sys
 
 from instance import read_bounded_text, read_instance, require, strict_json
 from transport import ROOT, solve, verify_schedule
+from sensitivity import compare
 
 MODEL=ROOT/"models/plan.mzn"
 
@@ -53,6 +54,12 @@ def main(argv=None):
     run.add_argument("--mzn",default=os.environ.get("MZN","minizinc"))
     run.add_argument("--solver",choices=("gecode","coin-bc"),default=os.environ.get("MZN_SOLVER","gecode"))
     run.add_argument("--timeout",type=int,default=30)
+    paired=commands.add_parser("compare")
+    paired.add_argument("instance",type=Path)
+    paired.add_argument("alternative",type=Path)
+    paired.add_argument("--mzn",default=os.environ.get("MZN","minizinc"))
+    paired.add_argument("--solver",choices=("gecode","coin-bc"),default=os.environ.get("MZN_SOLVER","gecode"))
+    paired.add_argument("--timeout",type=int,default=30)
     check=commands.add_parser("verify")
     check.add_argument("instance",type=Path)
     check.add_argument("receipt",type=Path)
@@ -64,6 +71,9 @@ def main(argv=None):
             result=solve(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout)
             report=make_receipt(data,result,args.solver)
             status=0 if result["status"]=="optimal" else 3
+        elif args.command=="compare":
+            report=compare(data,read_instance(args.alternative),mzn=args.mzn,solver=args.solver,timeout=args.timeout)
+            status=0 if report["status"]=="optimal" else 3
         else:
             report=verify_receipt(data,strict_json(read_bounded_text(args.receipt)),args.expected_sha256)
             status=0
