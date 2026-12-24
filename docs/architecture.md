@@ -1,0 +1,31 @@
+# Architecture
+
+```mermaid
+flowchart LR
+    I[Job windows, resource envelopes, tariff] --> M[MiniZinc decision model]
+    M --> S[Gecode constraint search]
+    S --> O[Candidate schedule and terminal status]
+    O --> V[Independent replay and optimality oracle]
+    V --> R[Validated plan]
+```
+
+A job uses fixed resource quantities for each occupied slot. CPU, memory
+and power limits are separate; a power-feasible schedule can still fail
+the memory envelope. There is no fractional scheduling or preemption.
+The explicit active matrix makes half-open occupancy and time-varying
+capacity transparent. The solver objective first minimizes modeled charge,
+then the last occupied slot. Exact arithmetic is used.
+
+## Planned increments
+
+1. Native single-pool optimization, exhaustive tiny oracle and bounded
+   fixture checks.
+2. Validated portable input and solver-result transport, independent schedule
+   verification, infeasibility or incomplete-search distinction.
+3. Heterogeneous pools, assignment constraints, pinned jobs and maintenance.
+4. Tradeoff exploration, scenario comparison and stability under changing
+   tariff profiles, with quantified controls and bounded search.
+5. Durable evidence, clean install, hosted tests and release artifacts.
+
+The first version is a planning workbench, not an online job dispatcher.
+No third-party workload or tariff data is required.
