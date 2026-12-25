@@ -43,7 +43,7 @@ def update_forecast(previous,revision):
 
 
 def validate_resolved_campaign(data):
-    require(isinstance(data,dict) and set(data)=={"initial","revisions"},"invalid resolved campaign fields")
+    require(isinstance(data,dict) and set(data) in ({"initial","revisions"},{"initial","revisions","closeout_scenario"}),"invalid resolved campaign fields")
     current=validate_robust(data["initial"])
     revisions=data["revisions"]
     require(isinstance(revisions,list) and 1<=len(revisions)<=8,"resolved campaign requires 1..8 revisions")
@@ -52,6 +52,9 @@ def validate_resolved_campaign(data):
         updated,_=update_forecast(current,revision)
         require(last<revision["cutover"],"cutovers must strictly increase")
         last=revision["cutover"];current=updated
+    if "closeout_scenario" in data:
+        selected=data["closeout_scenario"]
+        require(type(selected) is int and 1<=selected<=current["scenarios"],"unknown closeout scenario")
     return data
 
 
@@ -99,6 +102,21 @@ def solve_resolved(data,*,mzn="minizinc",solver="gecode",timeout=30):
                        verifier=verify_resolved)
 
 
+def closeout_input(current,prior,selected):
+    """Use the declared final realized scenario and freeze every job."""
+    observed=scenario_instance(current,selected-1)
+    forecast={"scenarios":1,"weights":[1]}|{"scenario_"+f:[observed[f]] for f in SCENARIO_FIELDS}
+    stage=stage_input(current,prior,dict(cutover=current["horizon"]+1,change_budget=0,
+                                       observed_scenario=selected,forecast=forecast))
+    # A single realized scenario uses ordinary exact charge, irrespective of
+    # the original forecast's minimax/weighted preference.
+    return validate_resolved(stage|{"objective_mode":1})
+
+
+def with_closeout(data,result,witness=None):
+    return result|{"closeout":witness} if "closeout_scenario" in data else result
+
+
 def run_resolved_campaign(data,*,mzn="minizinc",solver="gecode",timeout=30):
     validate_resolved_campaign(data)
     require(type(timeout) is int and 1<=timeout<=120,"invalid resolved campaign timeout")
@@ -110,35 +128,45 @@ def run_resolved_campaign(data,*,mzn="minizinc",solver="gecode",timeout=30):
     current=data["initial"]
     first=solve_robust(current,**options())
     if first["status"]!="optimal":
-        return dict(status="infeasible-initial",initial=None,stages=[],failed_revision=0)
+        return with_closeout(data,dict(status="infeasible-initial",initial=None,stages=[],failed_revision=0))
     initial=prior=first["solution"]
     stages=[]
     for index,revision in enumerate(data["revisions"],1):
         stage=stage_input(current,prior,revision)
         result=solve_resolved(stage,**options())
         if result["status"]!="optimal":
-            return dict(status="infeasible-revision",initial=initial,stages=stages,failed_revision=index)
+            return with_closeout(data,dict(status="infeasible-revision",initial=initial,stages=stages,failed_revision=index))
         prior=result["solution"];stages.append(prior)
         current={k:stage[k] for k in ROBUST_FIELDS}
-    return dict(status="complete",initial=initial,stages=stages,failed_revision=None)
+    close=None
+    if "closeout_scenario" in data:
+        close_result=solve_resolved(closeout_input(current,prior,data["closeout_scenario"]),**options())
+        require(close_result["status"]=="optimal","inconsistent final resolved witness")
+        close=close_result["solution"]
+    return with_closeout(data,dict(status="complete",initial=initial,stages=stages,failed_revision=None),close)
 
 
 def verify_resolved_campaign(data,result):
     validate_resolved_campaign(data)
-    require(isinstance(result,dict) and set(result)=={"status","initial","stages","failed_revision"},
+    fields={"status","initial","stages","failed_revision"}
+    if "closeout_scenario" in data:fields.add("closeout")
+    require(isinstance(result,dict) and set(result)==fields,
             "invalid resolved campaign result")
     status,stages,failed=result["status"],result["stages"],result["failed_revision"]
     require(status in ("complete","infeasible-initial","infeasible-revision") and isinstance(stages,list),
             "invalid resolved campaign status")
     total=len(data["revisions"])
+    if status!="complete":require(result.get("closeout") is None,"failed campaign has closeout witness")
     if status=="complete":
         require(len(stages)==total and failed is None,"incomplete resolved campaign witness")
     elif status=="infeasible-initial":
         require(type(failed) is int and failed==0 and result["initial"] is None and not stages,
                 "invalid initial failure witness")
-        return dict(witness_verified=False,complete=False,verified_revisions=0,committed_jobs=[],
+        report=dict(witness_verified=False,complete=False,verified_revisions=0,committed_jobs=[],
                     changed_jobs=[],executed_charges=[],observed_scenarios=[],failed_revision=0,
                     infeasibility_independently_proven=False,optimality_independently_proven=False)
+        if "closeout_scenario" in data:report.update(closeout_verified=False,realized_charge=None,segment_charges=None)
+        return report
     else:
         require(type(failed) is int and 1<=failed<=total and len(stages)==failed-1,
                 "invalid failed-revision prefix")
@@ -154,6 +182,21 @@ def verify_resolved_campaign(data,result):
         n,c=commitment_counts(stage,solution)
         committed.append(n);changed.append(c);charges.append(prior_charge);observed.append(revision["observed_scenario"])
         current={k:stage[k] for k in ROBUST_FIELDS};prior=solution
-    return dict(witness_verified=True,complete=status=="complete",verified_revisions=len(stages),
+    report=dict(witness_verified=True,complete=status=="complete",verified_revisions=len(stages),
                 committed_jobs=committed,changed_jobs=changed,executed_charges=charges,observed_scenarios=observed,
                 failed_revision=failed,infeasibility_independently_proven=False,optimality_independently_proven=False)
+    if "closeout_scenario" in data:
+        report["closeout_verified"]=False
+        report["realized_charge"]=None
+        report["segment_charges"]=None
+        if status=="complete":
+            close=closeout_input(current,prior,data["closeout_scenario"])
+            witness=result["closeout"]
+            verify_resolved(close,witness)
+            require(commitment_counts(close,witness)==(current["n"],0),"closeout changed a committed job")
+            total_charge=witness["executed_charge"]
+            prefixes=[0]+charges+[total_charge]
+            segments=[b-a for a,b in zip(prefixes,prefixes[1:])]
+            require(all(x>=0 for x in segments),"realized charge decreased")
+            report.update(closeout_verified=True,realized_charge=total_charge,segment_charges=segments)
+    return report

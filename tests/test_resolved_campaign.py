@@ -107,3 +107,43 @@ class ResolvedNativeTests(unittest.TestCase):
             replay=subprocess.run(cmd+["verify",str(path),str(receipt)],capture_output=True,text=True,timeout=20)
             self.assertEqual(replay.returncode,0,replay.stderr)
             self.assertEqual(json.loads(replay.stdout)["observed_scenarios"],[2,1])
+
+class ResolvedCloseoutTests(unittest.TestCase):
+    def test_closeout_replay_binds_full_charge_and_all_starts(self):
+        from resolved_campaign import stage_input,verify_resolved_campaign,rolling_input,closeout_input
+        from robust_transport import ROBUST_FIELDS
+        from plan import make_receipt,verify_receipt
+        d=manifest()|{"closeout_scenario":2}
+        first=witness(d["initial"],[1,1,3],[1,2,1])
+        stage1=stage_input(d["initial"],first,d["revisions"][0])
+        s1=witness(rolling_input(stage1),[1,1,4],[1,2,1])|{"executed_charge":2}
+        stage2=stage_input({k:stage1[k] for k in ROBUST_FIELDS},s1,d["revisions"][1])
+        s2=witness(rolling_input(stage2),[1,1,5],[1,2,1])|{"executed_charge":2}
+        final={k:stage2[k] for k in ROBUST_FIELDS}
+        close=closeout_input(final,s2,d["closeout_scenario"])
+        fixed=witness(rolling_input(close),[1,1,5],[1,2,1])|{"executed_charge":4}
+        result=dict(status="complete",initial=first,stages=[s1,s2],failed_revision=None,closeout=fixed)
+        report=verify_receipt(d,make_receipt(d,result,"gecode"))
+        self.assertTrue(report["closeout_verified"])
+        self.assertEqual(report["realized_charge"],4)
+        self.assertEqual(report["segment_charges"],[2,0,2])
+        for forged in (fixed|{"executed_charge":3},fixed|{"starts":[1,1,4]}):
+            with self.assertRaises(ValueError):verify_resolved_campaign(d,result|{"closeout":forged})
+        with self.assertRaises(ValueError):verify_resolved_campaign(d,result|{"status":"infeasible-revision","failed_revision":2,"stages":[s1]})
+        with self.assertRaises(ValueError):verify_resolved_campaign(d|{"closeout_scenario":True},result)
+        partial=verify_resolved_campaign(d,result|{"status":"infeasible-revision","failed_revision":2,"stages":[s1],"closeout":None})
+        self.assertFalse(partial["closeout_verified"])
+        self.assertIsNone(partial["realized_charge"])
+
+    def test_native_closeout_is_fixed_witness(self):
+        from resolved_campaign import run_resolved_campaign,verify_resolved_campaign
+        for selected in (1,2):
+            data=manifest()|{"closeout_scenario":selected}
+            result=run_resolved_campaign(data,mzn=os.environ.get("MZN","minizinc"),
+                                         solver=os.environ.get("MZN_SOLVER","gecode"))
+            self.assertEqual(result["status"],"complete")
+            report=verify_resolved_campaign(data,result)
+            self.assertTrue(report["closeout_verified"])
+            self.assertEqual(sum(report["segment_charges"]),report["realized_charge"])
+            self.assertEqual(result["closeout"]["starts"],result["stages"][-1]["starts"])
+            self.assertEqual(result["closeout"]["pools"],result["stages"][-1]["pools"])

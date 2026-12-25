@@ -145,3 +145,8 @@ observed prefix against every new scenario and share the same handover and
 robust resource authority. Native prefix charge is independently verified
 against the predecessor's executed load. Future revision decisions remain
 independent finite optimizations, not anticipatory recourse policies.
+
+Closeout is the same native model with a single selected scenario, cutover
+`horizon+1` and zero change budget. It checks all commitments and realizes the
+full charge from the final observed calendar. Independent replay binds prior
+prefix sums to interval differences, never treating forecast weights as actuals.
