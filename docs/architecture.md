@@ -44,3 +44,15 @@ analysis reprices available witnesses under both objectives, without changing
 resource assumptions or dispatching work. The fixed source-only packaging
 manifest and hosted detached-install check keep reproducibility separate from
 runtime download.
+
+The robust model (`models/robust.mzn`) shares one native activity and
+resident matrix across the explicit finite scenarios. MiniZinc computes
+the intersection of resource capacities, scenario charge vector, worst
+charge, weighted charge numerator and exact cost/makespan objective.
+The transport layer accepts bounded typed arrays and independently checks
+each scenario via the existing pool witness verifier. Independent small
+Cartesian enumeration of starts and pools checks native optimality;
+individually feasible scenarios can have an infeasible intersection.
+Receipt selection binds the robust model bytes rather than a single-pool
+or single-scenario model. No historical preview is republished by this
+expansion.
