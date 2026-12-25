@@ -1,5 +1,6 @@
 % Minimize the worst cost penalty relative to independently solved
 % scenario-specific schedules. A fixed shared schedule is still required.
+int: relief_limit=0;
 include "robust_core.mzn";
 array[Scenarios] of int: scenario_optima;
 constraint assert(forall(s in Scenarios)(scenario_optima[s]>=0 /\ scenario_optima[s]<=charge_bounds[s]),

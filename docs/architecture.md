@@ -76,3 +76,12 @@ bounded sequence of solver invocations and independently checks fixed
 witnesses; it does not pick starts or pool assignments. A terminal residual
 UNSAT stands for solver-confirmed completeness, separate from the local
 receipt verifier's feasibility and pairwise nondominance checks.
+
+Power feasibility sensitivity reuses the native robust model, with an
+explicit wrapper-specific relief bound (zero for normal planning).
+For a concrete common schedule, native relief is the maximum positive
+deficit over all original slots/scenarios. The capacity model minimizes
+that exact variable, then cost, then completion. The host independently
+checks the augmented capacities and reconstructs the required supplement
+from original bounds; it cannot extend CPU/memory or infer infeasibility
+causes beyond the tested uniform-power limitation.

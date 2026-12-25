@@ -188,3 +188,18 @@ objective values and mutual nondominance. Receipt replay verifies these
 witnesses and exact model/source digests, not independently proven
 optimality or frontier completeness. To prove that for tiny instances, use
 the exhaustive direct oracle in the tests.
+
+### Bounded uniform power supplement
+
+`loadline capacity fixtures/robust.json --max-relief 50` finds the smallest
+nonnegative uniform addition to every scenario's power capacity that admits
+a common schedule (power remains capped at 1000 modeled units). In three
+native phases it then minimizes the instance's scenario charge and
+makespan. The exact supplement needed by the reported fixed schedule is
+independently reconstructed from the original scenario limits. Existing
+robust, regret and frontier plans use a zero supplement. A bounded
+infeasible result means even that maximum supplement cannot make a common
+schedule feasible; it does not establish which CPU, memory, precedence or
+power constraint caused infeasibility. The tool is a planner, not a live
+infrastructure controller. Receipt replay verifies the feasible witness
+and source binding, not independently proven optimality.

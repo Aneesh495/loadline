@@ -1,4 +1,5 @@
 % Finite scenario minimax or weighted absolute cost.
+int: relief_limit=0;
 include "robust_core.mzn";
 var 0..cost_bound: cost=if objective_mode=1 then worst_charge else weighted_charge endif;
 var 0..1000000000: objective=cost*(horizon+1)+makespan;
