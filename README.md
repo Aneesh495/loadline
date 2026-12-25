@@ -168,3 +168,23 @@ infeasible common intersection are distinct statuses; incomplete solver
 output or a total study timeout is a diagnostic failure, not infeasibility.
 The receipt model identity binds the shared native core and the relevant
 wrapper(s), including the independent pool optimizer for regret studies.
+
+### Robust Pareto frontier
+
+`loadline frontier fixtures/robust.json --point-limit 32 --timeout 60`
+returns nondominated triples of scenario charge (worst or weighted, according
+to the instance), peak power and makespan. MiniZinc excludes each reported
+point's dominated orthant and uses three native scalar phases for exact
+lexicographic minimization. No weighted sum with potentially overflowing
+large coefficients is used. Equal objective triples have one representative
+schedule; this is not enumeration of all equivalent schedules.
+
+A completed infeasible residual search confirms the native enumeration is
+complete; a reached point limit with remaining candidates returns `limit`
+(exit 3), never a complete claim. An initial unsatisfiable search returns
+`infeasible` (exit 3); unknown/timeout fails without a complete receipt.
+Each feasible schedule is independently verified, along with all reported
+objective values and mutual nondominance. Receipt replay verifies these
+witnesses and exact model/source digests, not independently proven
+optimality or frontier completeness. To prove that for tiny instances, use
+the exhaustive direct oracle in the tests.
