@@ -129,3 +129,25 @@ prerelease, verifies the tag, and downloads the assets to compare their bytes.
 It never rewrites an existing tag or replaces an existing partial release.
 This supports reproducible source distribution, not a cryptographic identity
 signature or an assertion about untested platforms.
+
+## Robust shared schedules (finite scenario expansion)
+
+`bin/loadline solve fixtures/robust.json` selects one fixed start and
+pool per job **before** the tariff/capacity scenario is known. The same
+plan must satisfy CPU, memory, and power limits in every supplied
+scenario. Up to eight scenarios share job windows, eligibility and
+precedence; each provides its own capacity matrices and tariff vector.
+`objective_mode: 1` minimizes worst-case modeled charge; mode 2 minimizes
+the integer weighted charge numerator (divide by the sum of the positive
+scenario weights for the corresponding weighted average). Both then
+minimize makespan exactly in the supported integer domain. Peak load and
+every scenario's actual modeled charge are reported, not optimized in
+this first robust model. The independent witness validator checks every
+scenario, including assignments, resource use and charge arithmetic; it
+does not independently prove general optimality. The tiny exhaustive
+oracle does prove the optimum for its bounded synthetic fixtures.
+
+Use the unchanged `verify` command on the returned source-bound receipt.
+No scenario probabilities, live infrastructure actions, or actual savings
+are inferred. This is a finite deterministic here-and-now plan, not an
+adaptive policy or a guarantee outside the enumerated scenarios.

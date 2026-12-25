@@ -12,13 +12,16 @@ from instance import read_bounded_text, require, strict_json, validate
 from transport import ROOT, solve, verify_schedule
 from sensitivity import compare
 from pool_transport import validate_pool, solve_pool, verify_pool_schedule
+from robust_transport import validate_robust, solve_robust, verify_robust
 
 def model_for(data):
-    return ROOT/("models/pools.mzn" if "pools" in data else "models/plan.mzn")
+    return ROOT/("models/robust.mzn" if "scenarios" in data else "models/pools.mzn" if "pools" in data else "models/plan.mzn")
 
 
 def read_input(path):
     data=strict_json(read_bounded_text(path))
+    if isinstance(data,dict) and "scenarios" in data:
+        return validate_robust(data)
     return validate_pool(data) if isinstance(data,dict) and "pools" in data else validate(data)
 
 
@@ -48,7 +51,7 @@ def verify_receipt(data,receipt,expected=None):
     result=receipt["result"]
     require(isinstance(result,dict) and set(result)=={"status","solution"} and result["status"]=="optimal",
             "no independently verifiable feasible witness")
-    verifier=verify_pool_schedule if "pools" in data else verify_schedule
+    verifier=verify_robust if "scenarios" in data else verify_pool_schedule if "pools" in data else verify_schedule
     verifier(data,result["solution"])
     return {"witness_verified":True,"optimality_independently_proven":False,
             "receipt_sha256":receipt["receipt_sha256"]}
@@ -76,7 +79,7 @@ def main(argv=None):
     try:
         data=read_input(args.instance)
         if args.command=="solve":
-            solver=solve_pool if "pools" in data else solve
+            solver=solve_robust if "scenarios" in data else solve_pool if "pools" in data else solve
             result=solver(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout)
             report=make_receipt(data,result,args.solver)
             status=0 if result["status"]=="optimal" else 3
