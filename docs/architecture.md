@@ -66,3 +66,13 @@ all those individual schedules as well as the selected shared plan and
 recomputes regret arithmetic independently. The receipt hashes all model
 files involved, including transitive shared core; old single-scenario
 receipt identity remains unchanged.
+
+The robust Pareto frontier uses `models/frontier.mzn` with the shared native
+scenario constraints. Three scalar minimization phases freeze prior optimal
+objectives, then native disjunctive dominance cuts exclude each completed
+cost/peak/makespan orthant. Lexicographic enumeration guarantees that later
+points cannot dominate earlier points. The Python host orchestrates a
+bounded sequence of solver invocations and independently checks fixed
+witnesses; it does not pick starts or pool assignments. A terminal residual
+UNSAT stands for solver-confirmed completeness, separate from the local
+receipt verifier's feasibility and pairwise nondominance checks.

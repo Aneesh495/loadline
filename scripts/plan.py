@@ -14,6 +14,7 @@ from sensitivity import compare
 from pool_transport import validate_pool, solve_pool, verify_pool_schedule
 from robust_transport import validate_robust, solve_robust, verify_robust
 from regret_study import study, verify_study_result
+from frontier_study import frontier, verify_frontier
 
 def model_for(data):
     return ROOT/("models/robust.mzn" if "scenarios" in data else "models/pools.mzn" if "pools" in data else "models/plan.mzn")
@@ -34,8 +35,10 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def model_digest(data,regret=False):
-    if regret:
+def model_digest(data,regret=False,frontier=False):
+    if frontier:
+        names=("models/frontier.mzn","models/robust_core.mzn")
+    elif regret:
         names=("models/pools.mzn","models/robust_core.mzn","models/regret.mzn")
     elif "scenarios" in data:
         names=("models/robust.mzn","models/robust_core.mzn")
@@ -44,9 +47,9 @@ def model_digest(data,regret=False):
     return sha(canonical({name:sha((ROOT/name).read_bytes()) for name in names}))
 
 
-def make_receipt(data,result,solver,regret=False):
-    payload={"format":"loadline-regret-v1" if regret else "loadline-plan-v1","instance_sha256":sha(canonical(data)),
-             "model_sha256":model_digest(data,regret),"solver":solver,"result":result}
+def make_receipt(data,result,solver,regret=False,frontier=False):
+    payload={"format":"loadline-frontier-v1" if frontier else "loadline-regret-v1" if regret else "loadline-plan-v1","instance_sha256":sha(canonical(data)),
+             "model_sha256":model_digest(data,regret,frontier),"solver":solver,"result":result}
     return payload|{"receipt_sha256":sha(canonical(payload))}
 
 
@@ -54,14 +57,19 @@ def verify_receipt(data,receipt,expected=None):
     require(isinstance(receipt,dict) and set(receipt)=={"format","instance_sha256","model_sha256","solver","result","receipt_sha256"},
             "invalid receipt fields")
     payload={key:value for key,value in receipt.items() if key!="receipt_sha256"}
-    require(receipt["format"] in ("loadline-plan-v1","loadline-regret-v1") and receipt["solver"] in ("gecode","coin-bc"),"invalid receipt format")
+    require(receipt["format"] in ("loadline-plan-v1","loadline-regret-v1","loadline-frontier-v1") and receipt["solver"] in ("gecode","coin-bc"),"invalid receipt format")
     regret=receipt["format"]=="loadline-regret-v1"
-    require(not regret or "scenarios" in data,"regret receipt requires scenario instance")
+    is_frontier=receipt["format"]=="loadline-frontier-v1"
+    require(not (regret or is_frontier) or "scenarios" in data,"scenario receipt requires scenario instance")
     require(receipt["receipt_sha256"]==sha(canonical(payload)),"receipt digest mismatch")
     require(expected is None or receipt["receipt_sha256"]==expected,"expected receipt digest mismatch")
     require(receipt["instance_sha256"]==sha(canonical(data)),"instance digest mismatch")
-    require(receipt["model_sha256"]==model_digest(data,regret),"model digest mismatch")
+    require(receipt["model_sha256"]==model_digest(data,regret,is_frontier),"model digest mismatch")
     result=receipt["result"]
+    if is_frontier:
+        verify_frontier(data,result)
+        return {"witness_verified":True,"frontier_completeness_independently_proven":False,
+                "optimality_independently_proven":False,"receipt_sha256":receipt["receipt_sha256"]}
     if regret:
         verify_study_result(data,result)
         return {"witness_verified":True,"optimality_independently_proven":False,
@@ -87,6 +95,12 @@ def main(argv=None):
     regret.add_argument("--mzn",default=os.environ.get("MZN","minizinc"))
     regret.add_argument("--solver",choices=("gecode","coin-bc"),default=os.environ.get("MZN_SOLVER","gecode"))
     regret.add_argument("--timeout",type=int,default=30)
+    pareto=commands.add_parser("frontier")
+    pareto.add_argument("instance",type=Path)
+    pareto.add_argument("--mzn",default=os.environ.get("MZN","minizinc"))
+    pareto.add_argument("--solver",choices=("gecode","coin-bc"),default=os.environ.get("MZN_SOLVER","gecode"))
+    pareto.add_argument("--timeout",type=int,default=30)
+    pareto.add_argument("--point-limit",type=int,default=32)
     paired=commands.add_parser("compare")
     paired.add_argument("instance",type=Path)
     paired.add_argument("alternative",type=Path)
@@ -109,6 +123,10 @@ def main(argv=None):
             result=study(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout)
             report=make_receipt(data,result,args.solver,regret=True)
             status=0 if result["status"]=="optimal" else 3
+        elif args.command=="frontier":
+            result=frontier(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout,point_limit=args.point_limit)
+            report=make_receipt(data,result,args.solver,frontier=True)
+            status=0 if result["status"]=="complete" else 3
         elif args.command=="compare":
             other=read_input(args.alternative)
             require("pools" not in data and "pools" not in other,"tariff comparison currently supports single-pool inputs")
