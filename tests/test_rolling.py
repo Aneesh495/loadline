@@ -87,7 +87,7 @@ class RollingTests(unittest.TestCase):
         bad=witness(d,[2,4,4],[1,2,1])
         forged=make_receipt(d,{"status":"optimal","solution":bad},"gecode")
         with self.assertRaises(ValueError):verify_receipt(d,forged)
-        self.assertEqual(r["model_sha256"],sha(canonical({p:sha((ROOT/p).read_bytes()) for p in ("models/pools.mzn","models/rolling.mzn")})))
+        self.assertEqual(r["model_sha256"],sha(canonical({p:sha((ROOT/p).read_bytes()) for p in ("models/pools.mzn","models/rolling.mzn","models/handover.mzn")})))
 
     def test_cli_rolling_solve_and_offline_replay(self):
         with tempfile.TemporaryDirectory() as tmp:

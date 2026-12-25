@@ -118,3 +118,14 @@ executed jobs and absolute predecessor completion. The terminal receipt
 distinguishes completed plans, a verified feasible prefix and an initial
 infeasibility report. Offline verification does not independently establish
 the claimed infeasibility or solver optimality.
+
+The deterministic and robust rolling models now share
+`models/handover.mzn`: the committed/pending partition, immutable start
+and pool assignment, future-only pending starts, and bounded change vector
+are native constraints used by both. `models/robust_rolling.mzn` further
+asserts that the scenario calendars have one shared executed prefix, then
+reuses the finite-scenario common schedule and objective. Host validation
+checks this same historical constraint independently and verifies the
+resulting assignments against every scenario. Current rolling receipts hash
+the extracted shared handover file as well as the optimizer; prior frozen
+source versions retain their own byte identities.

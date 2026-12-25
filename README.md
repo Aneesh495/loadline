@@ -250,3 +250,13 @@ and prior verified witness, reports committed/changed jobs by revision, and
 distinguishes a complete campaign from a verified feasible prefix. A native
 infeasibility result stops the campaign (exit 3), and the offline verifier
 never claims independent proof of the failed revision.
+
+`bin/loadline solve fixtures/robust-rolling.json` retains the same immutable
+handover and churn budget under multiple finite prospective scenarios.
+Scenario calendars must agree before the cutover; future differences are
+allowed. MiniZinc chooses a single assignment feasible across every scenario,
+minimizing either worst or weighted charge, then completion. A committed
+job crossing into a future slot cannot migrate to escape a scenario's
+capacity shortfall. A robust rolling result is a common here-and-now plan,
+not a scenario-adaptive policy. The receipt binds every included native
+model and independently verifies both scenario witnesses and commitments.
