@@ -281,3 +281,9 @@ MiniZinc model asserts the resolved prefix and computes its executed charge.
 The offline verifier checks each predecessor witness, exact charge and fixed
 commitment independently. A complete result covers the supplied revisions,
 not unobserved future execution or a multi-stage policy optimum.
+
+Supply an optional `closeout_scenario` to resolve the last forecast for the
+whole remaining horizon. All starts and pools are frozen and the native model
+checks the realized plan, returning the exact realized total charge. Offline
+replay also reports nonnegative charges for each observed interval; without
+this explicit input it does not guess the final scenario.
