@@ -220,3 +220,20 @@ infeasibility proof; zero or negative is only `no-overload-certificate`
 fragmentation and is not complete. The receipt proves a positive reported
 cut, not that the maximum deficit is independently optimal. All units
 remain modeled units, not measured energy or dispatch instructions.
+
+### Rolling calendar handover
+
+`bin/loadline solve fixtures/rolling.json` re-optimizes a finite heterogeneous
+calendar after a cutover. Jobs whose previous starts precede the cutover are
+committed, including those still running in later slots. All other jobs must
+start at or after the cutover. A change budget bounds the number of pending
+jobs whose start or pool differs from the anchor. The native MiniZinc model
+retains the existing per-slot CPU, memory, power and dependency constraints
+and optimizes charge then completion time. A budget of zero pins every job;
+a full budget allows all pending work to move.
+
+The receipt binds the exact anchor, new calendar and both native models.
+`bin/loadline verify fixtures/rolling.json receipt.json` checks feasibility
+and returns committed/changed job counts. An explicit anchor is not proof
+that an earlier calendar was actually executed or feasible; the witness
+checks the current calendar and preserves its stated commitments.

@@ -97,3 +97,13 @@ is impossible for any feasible schedule, even if a different model or
 solver is used. The independent host verifier enumerates all allowed
 starts and reconstructs capacity directly; a nonpositive deficit does
 not certify feasibility.
+
+Rolling handover shares the unmodified single-scenario native pool model
+through `models/rolling.mzn`. Native sets partition jobs at an absolute slot
+cutover; committed jobs retain both start and resident pool, and the native
+Boolean change vector constrains remaining assignment churn. Since the whole
+calendar is represented, carry-over work still consumes capacity after the
+boundary and completed predecessor times remain absolute. The independent
+host validates the anchor's contract and recomputes assignment changes,
+resource sums and dependency ordering. No solver-independent optimum or
+historical execution claim is made from an explicit anchor alone.
