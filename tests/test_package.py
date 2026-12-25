@@ -14,6 +14,12 @@ sys.path.insert(0,str(ROOT/"scripts"))
 
 
 class PackageTests(unittest.TestCase):
+    def test_all_standard_test_modules_are_in_source_manifest(self):
+        from package_source import MANIFEST
+        expected={p.relative_to(ROOT).as_posix() for p in (ROOT/"tests").glob("test_*.py")}
+        self.assertEqual(expected,{p for p in MANIFEST if p.startswith("tests/test_") and p.endswith(".py")})
+        self.assertIn("tests/test_sensitivity_ties.py",MANIFEST)
+
     def test_archive_from_fixed_manifest_is_deterministic(self):
         from package_source import build,MANIFEST
         with tempfile.TemporaryDirectory() as tmp:
