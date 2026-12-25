@@ -20,7 +20,8 @@ def compare(baseline,alternative,**options):
     first,second=base["solution"],alt["solution"]
     repriced=sum(a*b for a,b in zip(first["load"],alternative["tariff"],strict=True))
     reverse=sum(a*b for a,b in zip(second["load"],baseline["tariff"],strict=True))
-    require(second["charge"]<=repriced and first["charge"]<=reverse,
+    require((second["charge"],second["makespan"]) <= (repriced,first["makespan"])
+            and (first["charge"],first["makespan"]) <= (reverse,second["makespan"]),
             "reported optimum worse than available feasible witness")
     return {"status":"optimal","baseline":first,"alternative":second,
             "baseline_at_alternative_tariff":repriced,
