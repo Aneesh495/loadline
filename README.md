@@ -287,3 +287,13 @@ whole remaining horizon. All starts and pools are frozen and the native model
 checks the realized plan, returning the exact realized total charge. Offline
 replay also reports nonnegative charges for each observed interval; without
 this explicit input it does not guess the final scenario.
+
+### Representative benchmark
+
+`bin/loadline campaign fixtures/industrial-campaign.json --timeout 90`
+models 16 jobs, 24 calendar slots, three heterogeneous pools, three observed
+revisions and a final scenario closeout. The permanent acceptance suite
+checks every native stage against an independent exhaustive block enumeration
+and Pareto-vector dynamic program. The fixture has disjoint group windows
+by construction; the oracle does not claim general optimality for arbitrary
+industrial schedules. Reported run time is synthetic and machine-dependent.
