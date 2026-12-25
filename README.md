@@ -151,3 +151,20 @@ Use the unchanged `verify` command on the returned source-bound receipt.
 No scenario probabilities, live infrastructure actions, or actual savings
 are inferred. This is a finite deterministic here-and-now plan, not an
 adaptive policy or a guarantee outside the enumerated scenarios.
+
+### Minimax regret against scenario-specific optima
+
+`bin/loadline regret fixtures/robust.json` first solves each scenario's
+own native heterogeneous schedule independently, then minimizes maximum
+regret over the common feasible schedule, with makespan tie-breaking.
+Regret is the selected schedule's scenario charge minus that scenario's
+solver-established minimum charge. It is not a probabilistic confidence
+interval or realized cost. The receipt carries all independent scenario
+witnesses and the shared regret witness. `verify` checks feasibility and
+arithmetic, not independent global optimality; the tiny exhaustive test
+demonstrates a case where minimax absolute charge selects slot 1 but
+minimax regret selects slot 2. An individually infeasible scenario and an
+infeasible common intersection are distinct statuses; incomplete solver
+output or a total study timeout is a diagnostic failure, not infeasibility.
+The receipt model identity binds the shared native core and the relevant
+wrapper(s), including the independent pool optimizer for regret studies.
