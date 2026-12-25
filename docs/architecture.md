@@ -107,3 +107,14 @@ boundary and completed predecessor times remain absolute. The independent
 host validates the anchor's contract and recomputes assignment changes,
 resource sums and dependency ordering. No solver-independent optimum or
 historical execution claim is made from an explicit anchor alone.
+
+A revision campaign validates all calendar edits before solving. Each edit
+replaces only the allowed tariff and capacity arrays; the previous calendar
+prefix before that edit's absolute cutover is immutable. The host transports
+the previous independently validated complete schedule to the next native
+rolling solve; it does not select any assignments. Replay reconstructs this
+state from the manifest and each preceding witness, including partially
+executed jobs and absolute predecessor completion. The terminal receipt
+distinguishes completed plans, a verified feasible prefix and an initial
+infeasibility report. Offline verification does not independently establish
+the claimed infeasibility or solver optimality.

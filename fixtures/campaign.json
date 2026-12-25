@@ -1,0 +1,210 @@
+{
+  "initial": {
+    "n": 3,
+    "horizon": 5,
+    "pools": 2,
+    "edges": 1,
+    "duration": [
+      2,
+      1,
+      1
+    ],
+    "release": [
+      1,
+      1,
+      1
+    ],
+    "deadline": [
+      6,
+      6,
+      6
+    ],
+    "cpu": [
+      1,
+      1,
+      1
+    ],
+    "memory": [
+      1,
+      1,
+      1
+    ],
+    "power": [
+      1,
+      1,
+      1
+    ],
+    "pool_cpu_capacity": [
+      [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    ],
+    "pool_memory_capacity": [
+      [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    ],
+    "power_capacity": [
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "tariff": [
+      0,
+      0,
+      8,
+      9,
+      9
+    ],
+    "eligible": [
+      [
+        1,
+        1
+      ],
+      [
+        1,
+        1
+      ],
+      [
+        1,
+        1
+      ]
+    ],
+    "predecessor": [
+      1
+    ],
+    "successor": [
+      3
+    ]
+  },
+  "revisions": [
+    {
+      "cutover": 2,
+      "change_budget": 3,
+      "calendar": {
+        "tariff": [
+          0,
+          0,
+          8,
+          0,
+          1
+        ],
+        "power_capacity": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "pool_cpu_capacity": [
+          [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        ],
+        "pool_memory_capacity": [
+          [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "cutover": 4,
+      "change_budget": 3,
+      "calendar": {
+        "tariff": [
+          0,
+          0,
+          8,
+          5,
+          0
+        ],
+        "power_capacity": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "pool_cpu_capacity": [
+          [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        ],
+        "pool_memory_capacity": [
+          [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    }
+  ]
+}
