@@ -270,3 +270,14 @@ ceiling of 28 permits zero changes, 27 requires one, 20 requires two, and
 19 is infeasible. Weighted mode uses its exact integer charge numerator
 instead. Offline verification checks the actual changes and cost ceiling,
 not the solver's proof of optimality.
+
+### Scenario-resolved rolling campaigns
+
+`bin/loadline campaign fixtures/resolved-campaign.json` solves an initial robust
+schedule and then reoptimizes chronologically as a selected prior forecast
+scenario is observed. Every new scenario must match that actual calendar
+strictly before the cutover; committed jobs and carry jobs stay fixed. The
+MiniZinc model asserts the resolved prefix and computes its executed charge.
+The offline verifier checks each predecessor witness, exact charge and fixed
+commitment independently. A complete result covers the supplied revisions,
+not unobserved future execution or a multi-stage policy optimum.

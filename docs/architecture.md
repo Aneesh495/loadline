@@ -138,3 +138,10 @@ The host passes previously witnessed scalar optima to the next native
 search and independently verifies each resulting schedule. The final
 receipt hashes all native model dependencies and records the ceiling;
 it cannot independently certify the search's optimality or infeasibility.
+
+The resolved rolling campaign transports an explicitly selected prior
+scenario into `models/resolved_rolling.mzn`. Native constraints unify its
+observed prefix against every new scenario and share the same handover and
+robust resource authority. Native prefix charge is independently verified
+against the predecessor's executed load. Future revision decisions remain
+independent finite optimizations, not anticipatory recourse policies.
