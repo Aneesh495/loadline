@@ -159,3 +159,11 @@ span. It does not minimize groups independently under minimax; that would
 lose tradeoffs between scenarios. Compare the complete vector-DP optimum to
 each native stage, then replay the resolved closeout. Scope the oracle to
 its explicit non-overlapping fixture.
+
+For finite robust objectives, the native model has an exact per-job
+placement-charge element table, alongside a redundant equality to the
+original load-weighted tariff. This exposes the start/charge relationship
+to constraint propagation while preserving the absolute objective. Native
+search branches on start and pool assignment rather than the auxiliary
+activity grid. The representative test is unchanged and remains bounded;
+search performance is not guaranteed for arbitrary calendars.
