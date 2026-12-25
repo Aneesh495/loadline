@@ -260,3 +260,13 @@ job crossing into a future slot cannot migrate to escape a scenario's
 capacity shortfall. A robust rolling result is a common here-and-now plan,
 not a scenario-adaptive policy. The receipt binds every included native
 model and independently verifies both scenario witnesses and commitments.
+
+Use `bin/loadline stability fixtures/stability.json --cost-limit 27`
+to minimize the number of pending jobs that must be rescheduled or moved
+between pools while meeting a robust charge ceiling. Native scalar phases
+minimize changed jobs, then the chosen robust charge metric, then completion;
+each earlier optimum is frozen. On this synthetic fixture, a worst-charge
+ceiling of 28 permits zero changes, 27 requires one, 20 requires two, and
+19 is infeasible. Weighted mode uses its exact integer charge numerator
+instead. Offline verification checks the actual changes and cost ceiling,
+not the solver's proof of optimality.

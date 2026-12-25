@@ -129,3 +129,12 @@ checks this same historical constraint independently and verifies the
 resulting assignments against every scenario. Current rolling receipts hash
 the extracted shared handover file as well as the optimizer; prior frozen
 source versions retain their own byte identities.
+
+The stability optimizer uses the same robust resource intersection, native
+handover and observed-prefix models, but reverses operational priorities:
+first minimize disruption subject to an explicit charge ceiling, then
+cost, then span. Three bounded scalar phases avoid an unsafe packed objective.
+The host passes previously witnessed scalar optima to the next native
+search and independently verifies each resulting schedule. The final
+receipt hashes all native model dependencies and records the ceiling;
+it cannot independently certify the search's optimality or infeasibility.
