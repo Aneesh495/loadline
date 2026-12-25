@@ -297,3 +297,13 @@ checks every native stage against an independent exhaustive block enumeration
 and Pareto-vector dynamic program. The fixture has disjoint group windows
 by construction; the oracle does not claim general optimality for arbitrary
 industrial schedules. Reported run time is synthetic and machine-dependent.
+
+## Upgraded source preview
+
+The v0.2.0-preview declaration supersedes the earlier limited preview when
+published by the existing verified release workflow; the historical
+v0.1.0-preview tag and assets are not moved. Verify `SHA256SUMS`, extract
+`loadline-source.tar.gz`, run `make bootstrap && make test`, and then
+`make demo-campaign`. Supported release acceptance is Linux x86-64 with
+the pinned MiniZinc 2.11.1/Gecode runtime. No macOS or arbitrary-instance
+optimality guarantee is claimed.

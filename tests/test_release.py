@@ -26,7 +26,7 @@ class FakeProvider:
     def create(self, commit, dist):
         self.created.append((commit, dist))
         self.tag = {"object": {"type": "commit", "sha": commit}}
-        self.release = {"tag_name": "v0.1.0-preview", "prerelease": True, "draft": False,
+        self.release = {"tag_name": "v0.2.0-preview", "prerelease": True, "draft": False,
                         "assets": [{"name": "loadline-source.tar.gz"}, {"name": "SHA256SUMS"}]}
 
     def verify_assets(self, dist):
@@ -51,7 +51,7 @@ class PreviewTests(unittest.TestCase):
         from publish_preview import publish
         sha = "a"*40
         tag = {"object": {"type": "commit", "sha": sha}}
-        valid = {"tag_name": "v0.1.0-preview", "prerelease": True, "draft": False,
+        valid = {"tag_name": "v0.2.0-preview", "prerelease": True, "draft": False,
                  "assets": [{"name": "loadline-source.tar.gz"}, {"name": "SHA256SUMS"}]}
         for provider in (FakeProvider(tag, None), FakeProvider(None, valid),
                          FakeProvider(tag, dict(valid, assets=[])),
@@ -75,7 +75,7 @@ class PreviewTests(unittest.TestCase):
 
     def test_exact_archive_checksum_and_declaration(self):
         from publish_preview import validate_dist, validate_declaration
-        self.assertEqual(validate_declaration(ROOT/"release/preview.json"), "v0.1.0-preview")
+        self.assertEqual(validate_declaration(ROOT/"release/preview.json"), "v0.2.0-preview")
         with tempfile.TemporaryDirectory() as temp:
             dist=Path(temp)
             archive=dist/"loadline-source.tar.gz"
@@ -92,6 +92,9 @@ class PreviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_dist(dist)
             declaration=dist/"other.json"
+            declaration.write_text(json.dumps({"tag":"v0.1.0-preview","title":"Loadline v0.1.0-preview","prerelease":True}))
+            with self.assertRaises(ValueError):
+                validate_declaration(declaration)
             declaration.write_text(json.dumps({"tag":"v9","title":"wrong","prerelease":False}))
             with self.assertRaises(ValueError):
                 validate_declaration(declaration)

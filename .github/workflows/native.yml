@@ -22,6 +22,7 @@ jobs:
       - run: make demo
 
       - run: make demo-pools
+      - run: make demo-campaign
       - name: Verify reproducible source archive and relocated native install
         run: |
           make package
@@ -34,6 +35,8 @@ jobs:
           ln -s "$temp/loadline/bin/loadline" "$temp/cli"
           (cd "$temp" && MZN="$runtime" ./cli solve loadline/fixtures/pools.json > receipt.json)
           (cd "$temp" && ./cli verify loadline/fixtures/pools.json receipt.json)
+          (cd "$temp" && MZN="$runtime" ./cli campaign loadline/fixtures/resolved-campaign.json > campaign.json)
+          (cd "$temp" && ./cli verify loadline/fixtures/resolved-campaign.json campaign.json)
       - uses: actions/upload-artifact@v4
         with:
           name: loadline-source
