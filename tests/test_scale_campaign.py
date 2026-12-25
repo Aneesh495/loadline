@@ -111,6 +111,21 @@ def block_oracle(data,anchor=None):
 
 
 class ScaleCampaignTests(unittest.TestCase):
+    def test_vector_pruning_matches_direct_product(self):
+        from random import Random
+        rng=Random(1150)
+        for _ in range(200):
+            groups=[[tuple(rng.randrange(5) for _ in range(5)) for _ in range(4)] for _ in range(3)]
+            budget=rng.randrange(10)
+            def combine(a,b):
+                return (a[0]+b[0],*(a[i]+b[i] for i in range(1,4)),max(a[-1],b[-1]))
+            direct=[combine(combine(a,b),c) for a,b,c in product(*groups) if a[0]+b[0]+c[0]<=budget]
+            frontier=[(0,0,0,0,0)]
+            for group in groups:
+                frontier=nondominated(combine(a,b) for a in frontier for b in nondominated(group) if a[0]+b[0]<=budget)
+            score=lambda x:(max(x[1:-1]),x[-1])
+            self.assertEqual(min(map(score,direct),default=None),min(map(score,frontier),default=None))
+
     def test_scale_fixture_and_independent_optimum(self):
         from resolved_campaign import validate_resolved_campaign
         fixture=campaign_fixture();validate_resolved_campaign(fixture)

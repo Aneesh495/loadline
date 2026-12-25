@@ -78,6 +78,16 @@ array[Scenarios] of var 0..worst_bound: scenario_charges=
     [sum(j in Jobs)(placement_charge[s,j,start[j]])|s in Scenarios];
 constraint forall(s in Scenarios)(scenario_charges[s]=sum(t in Slots)(load[t]*scenario_tariff[s,t]));
 var 0..worst_bound: worst_charge=max(scenario_charges);
+% For any common start assignment the worst scenario is at least the
+% average scenario charge. The minimum aggregate charge of each job is a
+% valid separate relaxation, even when precedence and capacities couple jobs.
+% Evaluate the integer bound as a parameter; an oversized floor means UNSAT,
+% never arithmetic packed into an unsupported solver variable domain.
+int: aggregate_floor=sum(j in Jobs)(
+    min([sum(s in Scenarios)(placement_charge[s,j,r]) |
+         r in release[j]..deadline[j]-duration[j]]));
+constraint if aggregate_floor>scenarios*worst_bound then false
+           else worst_charge>=(aggregate_floor+scenarios-1) div scenarios endif;
 var 0..weighted_bound: weighted_charge=sum(s in Scenarios)(weights[s]*scenario_charges[s]);
 var 0..1000: peak_load=max(load);
 var 1..horizon: makespan=max(j in Jobs)(finish[j]-1);

@@ -164,6 +164,15 @@ For finite robust objectives, the native model has an exact per-job
 placement-charge element table, alongside a redundant equality to the
 original load-weighted tariff. This exposes the start/charge relationship
 to constraint propagation while preserving the absolute objective. Native
-search branches on start and pool assignment rather than the auxiliary
-activity grid. The representative test is unchanged and remains bounded;
+search branches on starts before pool assignments, rather than spending
+search on the auxiliary activity grid or assigning small-domain pools
+before the decisions that drive the tariff objective. The representative test is unchanged and remains bounded;
 search performance is not guaranteed for arbitrary calendars.
+
+The native model also computes a relaxation lower bound for minimax charge:
+minimize each job's aggregate scenario tariff over its allowed start window,
+sum those minima, and divide upward by the number of scenarios. The maximum
+of actual scenario costs cannot be below this average. This ignores resource
+and precedence coupling only for the bound; every full constraint remains.
+For the representative initial fixture, the bound is 160, matching the
+independent exact vector oracle.
