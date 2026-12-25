@@ -20,6 +20,7 @@ from overload_study import overload, verify_overload
 from rolling import validate_rolling, solve_rolling, verify_rolling_schedule, commitment_counts
 from rolling_campaign import validate_campaign, run_campaign, verify_campaign_result
 from robust_rolling import validate_robust_rolling, solve_robust_rolling, verify_robust_rolling
+from stability_study import stability as stability_study, verify_stability
 
 def model_for(data):
     return ROOT/("models/robust_rolling.mzn" if "cutover" in data and "scenarios" in data else "models/rolling.mzn" if "cutover" in data else "models/robust.mzn" if "scenarios" in data else "models/pools.mzn" if "pools" in data else "models/plan.mzn")
@@ -44,9 +45,12 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def model_digest(data,regret=False,frontier=False,capacity=False,overload=False):
+def model_digest(data,regret=False,frontier=False,capacity=False,overload=False,stability=False):
+    if stability:
+        names=("models/robust_core.mzn","models/handover.mzn","models/observed_prefix.mzn","models/stability.mzn")
+        return sha(canonical({name:sha((ROOT/name).read_bytes()) for name in names}))
     if "cutover" in data and "scenarios" in data:
-        names=("models/robust.mzn","models/robust_core.mzn","models/robust_rolling.mzn","models/handover.mzn")
+        names=("models/robust.mzn","models/robust_core.mzn","models/robust_rolling.mzn","models/handover.mzn","models/observed_prefix.mzn")
         return sha(canonical({name:sha((ROOT/name).read_bytes()) for name in names}))
     if "cutover" in data or "revisions" in data:
         names=("models/pools.mzn","models/rolling.mzn","models/handover.mzn")
@@ -66,9 +70,9 @@ def model_digest(data,regret=False,frontier=False,capacity=False,overload=False)
     return sha(canonical({name:sha((ROOT/name).read_bytes()) for name in names}))
 
 
-def make_receipt(data,result,solver,regret=False,frontier=False,capacity=False,overload=False):
-    payload={"format":"loadline-overload-v1" if overload else "loadline-capacity-v1" if capacity else "loadline-frontier-v1" if frontier else "loadline-regret-v1" if regret else "loadline-campaign-v1" if "revisions" in data else "loadline-robust-rolling-v1" if "cutover" in data and "scenarios" in data else "loadline-rolling-v1" if "cutover" in data else "loadline-plan-v1","instance_sha256":sha(canonical(data)),
-             "model_sha256":model_digest(data,regret,frontier,capacity,overload),"solver":solver,"result":result}
+def make_receipt(data,result,solver,regret=False,frontier=False,capacity=False,overload=False,stability=False):
+    payload={"format":"loadline-stability-v1" if stability else "loadline-overload-v1" if overload else "loadline-capacity-v1" if capacity else "loadline-frontier-v1" if frontier else "loadline-regret-v1" if regret else "loadline-campaign-v1" if "revisions" in data else "loadline-robust-rolling-v1" if "cutover" in data and "scenarios" in data else "loadline-rolling-v1" if "cutover" in data else "loadline-plan-v1","instance_sha256":sha(canonical(data)),
+             "model_sha256":model_digest(data,regret,frontier,capacity,overload,stability),"solver":solver,"result":result}
     return payload|{"receipt_sha256":sha(canonical(payload))}
 
 
@@ -76,11 +80,12 @@ def verify_receipt(data,receipt,expected=None):
     require(isinstance(receipt,dict) and set(receipt)=={"format","instance_sha256","model_sha256","solver","result","receipt_sha256"},
             "invalid receipt fields")
     payload={key:value for key,value in receipt.items() if key!="receipt_sha256"}
-    require(receipt["format"] in ("loadline-plan-v1","loadline-campaign-v1","loadline-rolling-v1","loadline-robust-rolling-v1","loadline-regret-v1","loadline-frontier-v1","loadline-capacity-v1","loadline-overload-v1") and receipt["solver"] in ("gecode","coin-bc"),"invalid receipt format")
+    require(receipt["format"] in ("loadline-plan-v1","loadline-campaign-v1","loadline-rolling-v1","loadline-robust-rolling-v1","loadline-stability-v1","loadline-regret-v1","loadline-frontier-v1","loadline-capacity-v1","loadline-overload-v1") and receipt["solver"] in ("gecode","coin-bc"),"invalid receipt format")
     is_campaign=receipt["format"]=="loadline-campaign-v1"
     require(is_campaign==("revisions" in data),"campaign receipt format mismatch")
-    is_robust_rolling=receipt["format"]=="loadline-robust-rolling-v1"
-    is_rolling=receipt["format"] in ("loadline-rolling-v1","loadline-robust-rolling-v1")
+    is_stability=receipt["format"]=="loadline-stability-v1"
+    is_robust_rolling=receipt["format"] in ("loadline-robust-rolling-v1","loadline-stability-v1")
+    is_rolling=receipt["format"] in ("loadline-rolling-v1","loadline-robust-rolling-v1","loadline-stability-v1")
     require(is_rolling==("cutover" in data),"rolling receipt format mismatch")
     require(is_robust_rolling==("cutover" in data and "scenarios" in data),"robust rolling receipt format mismatch")
     regret=receipt["format"]=="loadline-regret-v1"
@@ -91,8 +96,12 @@ def verify_receipt(data,receipt,expected=None):
     require(receipt["receipt_sha256"]==sha(canonical(payload)),"receipt digest mismatch")
     require(expected is None or receipt["receipt_sha256"]==expected,"expected receipt digest mismatch")
     require(receipt["instance_sha256"]==sha(canonical(data)),"instance digest mismatch")
-    require(receipt["model_sha256"]==model_digest(data,regret,is_frontier,is_capacity,is_overload),"model digest mismatch")
+    require(receipt["model_sha256"]==model_digest(data,regret,is_frontier,is_capacity,is_overload,is_stability),"model digest mismatch")
     result=receipt["result"]
+    if is_stability:
+        moves,cost,span=verify_stability(data,result)
+        return {"witness_verified":True,"optimality_independently_proven":False,
+                "changed_jobs":moves,"cost":cost,"makespan":span,"receipt_sha256":receipt["receipt_sha256"]}
     if is_campaign:
         return verify_campaign_result(data,result)|{"receipt_sha256":receipt["receipt_sha256"]}
     if is_overload:
@@ -136,6 +145,12 @@ def main(argv=None):
     campaign.add_argument("--mzn",default=os.environ.get("MZN","minizinc"))
     campaign.add_argument("--solver",choices=("gecode","coin-bc"),default=os.environ.get("MZN_SOLVER","gecode"))
     campaign.add_argument("--timeout",type=int,default=30)
+    stable=commands.add_parser("stability")
+    stable.add_argument("instance",type=Path)
+    stable.add_argument("--mzn",default=os.environ.get("MZN","minizinc"))
+    stable.add_argument("--solver",choices=("gecode","coin-bc"),default=os.environ.get("MZN_SOLVER","gecode"))
+    stable.add_argument("--timeout",type=int,default=30)
+    stable.add_argument("--cost-limit",type=int,required=True)
     regret=commands.add_parser("regret")
     regret.add_argument("instance",type=Path)
     regret.add_argument("--mzn",default=os.environ.get("MZN","minizinc"))
@@ -180,6 +195,10 @@ def main(argv=None):
             solver=solve_robust_rolling if "cutover" in data and "scenarios" in data else solve_rolling if "cutover" in data else solve_robust if "scenarios" in data else solve_pool if "pools" in data else solve
             result=solver(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout)
             report=make_receipt(data,result,args.solver)
+            status=0 if result["status"]=="optimal" else 3
+        elif args.command=="stability":
+            result=stability_study(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout,cost_limit=args.cost_limit)
+            report=make_receipt(data,result,args.solver,stability=True)
             status=0 if result["status"]=="optimal" else 3
         elif args.command=="regret":
             result=study(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout)

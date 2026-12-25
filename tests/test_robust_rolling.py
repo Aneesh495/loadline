@@ -90,7 +90,7 @@ class RobustRollingTests(unittest.TestCase):
         r=make_receipt(d,{"status":"optimal","solution":good},"gecode")
         self.assertEqual(r["format"],"loadline-robust-rolling-v1")
         self.assertEqual(verify_receipt(d,r)["changed_jobs"],1)
-        names=("models/robust.mzn","models/robust_core.mzn","models/robust_rolling.mzn","models/handover.mzn")
+        names=("models/robust.mzn","models/robust_core.mzn","models/robust_rolling.mzn","models/handover.mzn","models/observed_prefix.mzn")
         self.assertEqual(r["model_sha256"],sha(canonical({p:sha((ROOT/p).read_bytes()) for p in names})))
         forged=make_receipt(d,{"status":"optimal","solution":witness(d,[2,4,4],[1,2,1])},"gecode")
         with self.assertRaises(ValueError):verify_receipt(d,forged)
