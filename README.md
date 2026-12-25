@@ -237,3 +237,16 @@ The receipt binds the exact anchor, new calendar and both native models.
 and returns committed/changed job counts. An explicit anchor is not proof
 that an earlier calendar was actually executed or feasible; the witness
 checks the current calendar and preserves its stated commitments.
+
+A multi-revision manifest is runnable with
+`bin/loadline campaign fixtures/campaign.json > receipt.json`.
+The initial plan uses the native pool optimizer; each subsequent revision
+uses the native rolling model on the same absolute calendar, carrying the
+verified prior assignment as its anchor. Revision cutovers strictly increase.
+A revision may change future tariffs and capacity, but cannot rewrite any
+slot before its cutover. The shared timeout applies to the entire campaign.
+The offline verifier reconstructs every stage from the original manifest
+and prior verified witness, reports committed/changed jobs by revision, and
+distinguishes a complete campaign from a verified feasible prefix. A native
+infeasibility result stops the campaign (exit 3), and the offline verifier
+never claims independent proof of the failed revision.
