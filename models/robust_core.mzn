@@ -7,6 +7,7 @@ int: pools;
 int: edges;
 int: scenarios;
 int: objective_mode; % 1=minimax charge, 2=weighted charge
+% Each wrapper declares a bounded relief_limit (zero for ordinary plans).
 set of int: Scenarios=1..scenarios;
 array[Scenarios] of int: weights;
 set of int: Jobs=1..n;
@@ -37,9 +38,10 @@ constraint assert(forall(s in Scenarios,k in Pools,t in Slots)(
     scenario_pool_memory_capacity[s,k,t]>=0 /\ scenario_pool_memory_capacity[s,k,t]<=1000),"invalid pool capacity");
 constraint assert(forall(s in Scenarios,t in Slots)(scenario_power_capacity[s,t]>=0 /\
     scenario_power_capacity[s,t]<=1000 /\ scenario_tariff[s,t]>=0 /\ scenario_tariff[s,t]<=1000),"invalid power/tariff");
+constraint assert(relief_limit>=0 /\ relief_limit<=1000,"invalid power relief bound");
 constraint assert(forall(s in Scenarios)(weights[s]>=1 /\ weights[s]<=100),"invalid scenario weights");
 constraint assert(forall(e in Edges)(predecessor[e] in Jobs /\ successor[e] in Jobs /\ predecessor[e]!=successor[e]),"invalid edge");
-array[Scenarios] of int: charge_bounds=[sum(t in Slots)(scenario_power_capacity[s,t]*scenario_tariff[s,t])|s in Scenarios];
+array[Scenarios] of int: charge_bounds=[sum(t in Slots)(min(1000,scenario_power_capacity[s,t]+relief_limit)*scenario_tariff[s,t])|s in Scenarios];
 int: worst_bound=max(charge_bounds);
 int: weighted_bound=sum(s in Scenarios)(weights[s]*charge_bounds[s]);
 int: cost_bound=if objective_mode=1 then worst_bound else weighted_bound endif;
@@ -63,8 +65,9 @@ constraint forall(k in Pools,t in Slots)(
     sum(j in Jobs)(cpu[j]*bool2int(resident[j,k,t]))<=min(s in Scenarios)(scenario_pool_cpu_capacity[s,k,t]) /\
     sum(j in Jobs)(memory[j]*bool2int(resident[j,k,t]))<=min(s in Scenarios)(scenario_pool_memory_capacity[s,k,t]));
 array[Slots] of var 0..1000: load;
-constraint forall(t in Slots)(load[t]=sum(j in Jobs)(power[j]*bool2int(active[j,t])) /\
-    load[t]<=min(s in Scenarios)(scenario_power_capacity[s,t]));
+constraint forall(t in Slots)(load[t]=sum(j in Jobs)(power[j]*bool2int(active[j,t])));
+% Exact minimum uniform supplement needed by this fixed schedule.
+var 0..relief_limit: relief=max([0]++[load[t]-min(s in Scenarios)(scenario_power_capacity[s,t])|t in Slots]);
 array[Scenarios] of var 0..worst_bound: scenario_charges=
     [sum(t in Slots)(load[t]*scenario_tariff[s,t])|s in Scenarios];
 var 0..worst_bound: worst_charge=max(scenario_charges);

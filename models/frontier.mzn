@@ -1,6 +1,7 @@
 % Native three-objective robust Pareto search. Each completed point excludes
 % its entire dominated orthant. Three bounded scalar phases implement exact
 % lexicographic minimization without large coefficient multiplication.
+int: relief_limit=0;
 include "robust_core.mzn";
 int: cut_count;
 set of int: Cuts=1..cut_count;
