@@ -56,3 +56,13 @@ individually feasible scenarios can have an infeasible intersection.
 Receipt selection binds the robust model bytes rather than a single-pool
 or single-scenario model. No historical preview is republished by this
 expansion.
+
+The robust and regret optimizers share `models/robust_core.mzn`. The
+regret wrapper adds native scenario-specific optimum parameters, per-scenario
+regret, its weighted numerator and exact minimax regret objective. The host
+runs each independent native pool optimizer and forwards the resulting
+witnessed charge as a parameter, with a common timeout budget. It verifies
+all those individual schedules as well as the selected shared plan and
+recomputes regret arithmetic independently. The receipt hashes all model
+files involved, including transitive shared core; old single-scenario
+receipt identity remains unchanged.

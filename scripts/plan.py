@@ -13,6 +13,7 @@ from transport import ROOT, solve, verify_schedule
 from sensitivity import compare
 from pool_transport import validate_pool, solve_pool, verify_pool_schedule
 from robust_transport import validate_robust, solve_robust, verify_robust
+from regret_study import study, verify_study_result
 
 def model_for(data):
     return ROOT/("models/robust.mzn" if "scenarios" in data else "models/pools.mzn" if "pools" in data else "models/plan.mzn")
@@ -33,9 +34,19 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def make_receipt(data,result,solver):
-    payload={"format":"loadline-plan-v1","instance_sha256":sha(canonical(data)),
-             "model_sha256":sha(model_for(data).read_bytes()),"solver":solver,"result":result}
+def model_digest(data,regret=False):
+    if regret:
+        names=("models/pools.mzn","models/robust_core.mzn","models/regret.mzn")
+    elif "scenarios" in data:
+        names=("models/robust.mzn","models/robust_core.mzn")
+    else:
+        return sha(model_for(data).read_bytes())
+    return sha(canonical({name:sha((ROOT/name).read_bytes()) for name in names}))
+
+
+def make_receipt(data,result,solver,regret=False):
+    payload={"format":"loadline-regret-v1" if regret else "loadline-plan-v1","instance_sha256":sha(canonical(data)),
+             "model_sha256":model_digest(data,regret),"solver":solver,"result":result}
     return payload|{"receipt_sha256":sha(canonical(payload))}
 
 
@@ -43,12 +54,18 @@ def verify_receipt(data,receipt,expected=None):
     require(isinstance(receipt,dict) and set(receipt)=={"format","instance_sha256","model_sha256","solver","result","receipt_sha256"},
             "invalid receipt fields")
     payload={key:value for key,value in receipt.items() if key!="receipt_sha256"}
-    require(receipt["format"]=="loadline-plan-v1" and receipt["solver"] in ("gecode","coin-bc"),"invalid receipt format")
+    require(receipt["format"] in ("loadline-plan-v1","loadline-regret-v1") and receipt["solver"] in ("gecode","coin-bc"),"invalid receipt format")
+    regret=receipt["format"]=="loadline-regret-v1"
+    require(not regret or "scenarios" in data,"regret receipt requires scenario instance")
     require(receipt["receipt_sha256"]==sha(canonical(payload)),"receipt digest mismatch")
     require(expected is None or receipt["receipt_sha256"]==expected,"expected receipt digest mismatch")
     require(receipt["instance_sha256"]==sha(canonical(data)),"instance digest mismatch")
-    require(receipt["model_sha256"]==sha(model_for(data).read_bytes()),"model digest mismatch")
+    require(receipt["model_sha256"]==model_digest(data,regret),"model digest mismatch")
     result=receipt["result"]
+    if regret:
+        verify_study_result(data,result)
+        return {"witness_verified":True,"optimality_independently_proven":False,
+                "receipt_sha256":receipt["receipt_sha256"]}
     require(isinstance(result,dict) and set(result)=={"status","solution"} and result["status"]=="optimal",
             "no independently verifiable feasible witness")
     verifier=verify_robust if "scenarios" in data else verify_pool_schedule if "pools" in data else verify_schedule
@@ -65,6 +82,11 @@ def main(argv=None):
     run.add_argument("--mzn",default=os.environ.get("MZN","minizinc"))
     run.add_argument("--solver",choices=("gecode","coin-bc"),default=os.environ.get("MZN_SOLVER","gecode"))
     run.add_argument("--timeout",type=int,default=30)
+    regret=commands.add_parser("regret")
+    regret.add_argument("instance",type=Path)
+    regret.add_argument("--mzn",default=os.environ.get("MZN","minizinc"))
+    regret.add_argument("--solver",choices=("gecode","coin-bc"),default=os.environ.get("MZN_SOLVER","gecode"))
+    regret.add_argument("--timeout",type=int,default=30)
     paired=commands.add_parser("compare")
     paired.add_argument("instance",type=Path)
     paired.add_argument("alternative",type=Path)
@@ -82,6 +104,10 @@ def main(argv=None):
             solver=solve_robust if "scenarios" in data else solve_pool if "pools" in data else solve
             result=solver(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout)
             report=make_receipt(data,result,args.solver)
+            status=0 if result["status"]=="optimal" else 3
+        elif args.command=="regret":
+            result=study(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout)
+            report=make_receipt(data,result,args.solver,regret=True)
             status=0 if result["status"]=="optimal" else 3
         elif args.command=="compare":
             other=read_input(args.alternative)
