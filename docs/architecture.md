@@ -150,3 +150,29 @@ Closeout is the same native model with a single selected scenario, cutover
 `horizon+1` and zero change budget. It checks all commitments and realizes the
 full charge from the final observed calendar. Independent replay binds prior
 prefix sums to interval differences, never treating forecast weights as actuals.
+
+Representative campaign acceptance uses disjoint job-window groups with
+intra-group dependencies. An independent test enumerates every group's
+feasible assignments, preserves nondominated vectors (changed jobs, separate
+scenario charges, makespan), and merges them by additive costs and maximum
+span. It does not minimize groups independently under minimax; that would
+lose tradeoffs between scenarios. Compare the complete vector-DP optimum to
+each native stage, then replay the resolved closeout. Scope the oracle to
+its explicit non-overlapping fixture.
+
+For finite robust objectives, the native model has an exact per-job
+placement-charge element table, alongside a redundant equality to the
+original load-weighted tariff. This exposes the start/charge relationship
+to constraint propagation while preserving the absolute objective. Native
+search branches on starts before pool assignments, rather than spending
+search on the auxiliary activity grid or assigning small-domain pools
+before the decisions that drive the tariff objective. The representative test is unchanged and remains bounded;
+search performance is not guaranteed for arbitrary calendars.
+
+The native model also computes a relaxation lower bound for minimax charge:
+minimize each job's aggregate scenario tariff over its allowed start window,
+sum those minima, and divide upward by the number of scenarios. The maximum
+of actual scenario costs cannot be below this average. This ignores resource
+and precedence coupling only for the bound; every full constraint remains.
+For the representative initial fixture, the bound is 160, matching the
+independent exact vector oracle.

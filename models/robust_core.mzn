@@ -68,9 +68,26 @@ array[Slots] of var 0..1000: load;
 constraint forall(t in Slots)(load[t]=sum(j in Jobs)(power[j]*bool2int(active[j,t])));
 % Exact minimum uniform supplement needed by this fixed schedule.
 var 0..relief_limit: relief=max([0]++[load[t]-min(s in Scenarios)(scenario_power_capacity[s,t])|t in Slots]);
+% Native placement-cost elements expose each job's full tariff contribution
+% directly to the optimizer. The equivalent load expression is retained as
+% a redundant propagation constraint, not a different objective.
+array[Scenarios,Jobs,Slots] of int: placement_charge=array3d(Scenarios,Jobs,Slots,
+    [power[j]*sum(t in Slots where r<=t /\ t<r+duration[j])(scenario_tariff[s,t])
+     |s in Scenarios,j in Jobs,r in Slots]);
 array[Scenarios] of var 0..worst_bound: scenario_charges=
-    [sum(t in Slots)(load[t]*scenario_tariff[s,t])|s in Scenarios];
+    [sum(j in Jobs)(placement_charge[s,j,start[j]])|s in Scenarios];
+constraint forall(s in Scenarios)(scenario_charges[s]=sum(t in Slots)(load[t]*scenario_tariff[s,t]));
 var 0..worst_bound: worst_charge=max(scenario_charges);
+% For any common start assignment the worst scenario is at least the
+% average scenario charge. The minimum aggregate charge of each job is a
+% valid separate relaxation, even when precedence and capacities couple jobs.
+% Evaluate the integer bound as a parameter; an oversized floor means UNSAT,
+% never arithmetic packed into an unsupported solver variable domain.
+int: aggregate_floor=sum(j in Jobs)(
+    min([sum(s in Scenarios)(placement_charge[s,j,r]) |
+         r in release[j]..deadline[j]-duration[j]]));
+constraint if aggregate_floor>scenarios*worst_bound then false
+           else worst_charge>=(aggregate_floor+scenarios-1) div scenarios endif;
 var 0..weighted_bound: weighted_charge=sum(s in Scenarios)(weights[s]*scenario_charges[s]);
 var 0..1000: peak_load=max(load);
 var 1..horizon: makespan=max(j in Jobs)(finish[j]-1);
