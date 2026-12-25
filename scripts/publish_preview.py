@@ -13,8 +13,8 @@ import tempfile
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-TAG = "v0.1.0-preview"
-TITLE = "Loadline v0.1.0-preview"
+TAG = "v0.2.0-preview"
+TITLE = "Loadline v0.2.0-preview"
 REPOSITORY = "Aneesh495/loadline"
 REPOSITORY_ID = "1509767040"
 ASSETS = ("loadline-source.tar.gz", "SHA256SUMS")
@@ -128,7 +128,7 @@ class GitHubProvider:
     def create(self, commit, dist):
         subprocess.run(["gh", "release", "create", TAG, "--repo", REPOSITORY,
                         "--target", commit, "--title", TITLE, "--prerelease",
-                        "--notes", "Verified Linux x86-64 MiniZinc 2.11.1/Gecode source preview. "
+                        "--notes", "Verified Linux x86-64 MiniZinc 2.11.1/Gecode robust rolling and resolved campaign source preview. "
                         "Verify SHA256SUMS, extract, bootstrap the pinned runtime, and run make test.",
                         *[str(dist/name) for name in ASSETS]], check=True, timeout=120)
 
