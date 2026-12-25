@@ -85,3 +85,15 @@ that exact variable, then cost, then completion. The host independently
 checks the augmented capacities and reconstructs the required supplement
 from original bounds; it cannot extend CPU/memory or infer infeasibility
 causes beyond the tested uniform-power limitation.
+
+Necessary overload cuts are a separate native model, not a scheduling
+fallback: it chooses a contiguous interval, global power or CPU/memory,
+and (for pool resources) a nonempty subset of pools. Mandatory overlap for
+each job is the minimum at its earliest and latest allowed start, since
+overlap is unimodal in start. Jobs with every eligible pool inside the
+chosen subset contribute mandatory resource-hours; native prefix sums
+capture the shared capacity upper bound. The resulting positive deficit
+is impossible for any feasible schedule, even if a different model or
+solver is used. The independent host verifier enumerates all allowed
+starts and reconstructs capacity directly; a nonpositive deficit does
+not certify feasibility.
