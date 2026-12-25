@@ -142,6 +142,36 @@ class PlanTests(unittest.TestCase):
         self.assertGreaterEqual(feasible,12)
         self.assertLess(feasible,24)
 
+    def test_transitive_precedence_reduction_preserves_feasible_plans_not_direct_edges(self):
+        # A positive-duration finish-before-start chain implies its direct
+        # transitive shortcut. Compare the *entire* small feasible set with
+        # the independent slot oracle, then both actual native optimizations.
+        rng = random.Random(2035)
+        for case in range(8):
+            data = small(3, 5)
+            data["duration"] = [1, 1 + case % 2, 1]
+            data["tariff"] = [rng.randrange(8) for _ in range(5)]
+            data["cpu_capacity"] = [2, 2, 2, 2, 2]
+            reduced = data | {"edges": 2, "predecessor": [1, 2], "successor": [2, 3]}
+            expanded = data | {"edges": 3, "predecessor": [1, 2, 1], "successor": [2, 3, 3]}
+            starts = product(range(1, 6), repeat=3)
+            feasible = [(start, evaluate(reduced, list(start))) for start in starts
+                        if evaluate(reduced, list(start)) is not None]
+            expanded_set = [(start, evaluate(expanded, list(start)))
+                            for start in product(range(1, 6), repeat=3)
+                            if evaluate(expanded, list(start)) is not None]
+            self.assertEqual(feasible, expanded_set)
+            self.assertTrue(feasible)
+            a, b = self.solve(reduced), self.solve(expanded)
+            self.assertEqual((a["charge"], a["makespan"]), (b["charge"], b["makespan"]))
+            self.assertEqual(evaluate(reduced, b["starts"]), evaluate(expanded, b["starts"]))
+        # Dropping a nonredundant edge changes feasibility, even though the
+        # vehicles of the comparison have the same resource/tariff data.
+        broken = expanded | {"edges": 1, "predecessor": [1], "successor": [3]}
+        witness = [1, 1, 4]
+        self.assertIsNotNone(evaluate(broken, witness))
+        self.assertIsNone(evaluate(expanded, witness))
+
     def test_invalid_window_capacity_and_edge_no_result(self):
         for patch in (dict(duration=[0,1]),dict(cpu_capacity=[-1]*4),
                       dict(edges=1,predecessor=[1],successor=[1]),
