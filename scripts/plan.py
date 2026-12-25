@@ -16,6 +16,7 @@ from robust_transport import validate_robust, solve_robust, verify_robust
 from regret_study import study, verify_study_result
 from frontier_study import frontier, verify_frontier
 from capacity_study import capacity, verify_capacity
+from overload_study import overload, verify_overload
 
 def model_for(data):
     return ROOT/("models/robust.mzn" if "scenarios" in data else "models/pools.mzn" if "pools" in data else "models/plan.mzn")
@@ -36,7 +37,9 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def model_digest(data,regret=False,frontier=False,capacity=False):
+def model_digest(data,regret=False,frontier=False,capacity=False,overload=False):
+    if overload:
+        return sha((ROOT/"models/overload.mzn").read_bytes())
     if capacity:
         names=("models/capacity.mzn","models/robust_core.mzn")
     elif frontier:
@@ -50,9 +53,9 @@ def model_digest(data,regret=False,frontier=False,capacity=False):
     return sha(canonical({name:sha((ROOT/name).read_bytes()) for name in names}))
 
 
-def make_receipt(data,result,solver,regret=False,frontier=False,capacity=False):
-    payload={"format":"loadline-capacity-v1" if capacity else "loadline-frontier-v1" if frontier else "loadline-regret-v1" if regret else "loadline-plan-v1","instance_sha256":sha(canonical(data)),
-             "model_sha256":model_digest(data,regret,frontier,capacity),"solver":solver,"result":result}
+def make_receipt(data,result,solver,regret=False,frontier=False,capacity=False,overload=False):
+    payload={"format":"loadline-overload-v1" if overload else "loadline-capacity-v1" if capacity else "loadline-frontier-v1" if frontier else "loadline-regret-v1" if regret else "loadline-plan-v1","instance_sha256":sha(canonical(data)),
+             "model_sha256":model_digest(data,regret,frontier,capacity,overload),"solver":solver,"result":result}
     return payload|{"receipt_sha256":sha(canonical(payload))}
 
 
@@ -60,16 +63,21 @@ def verify_receipt(data,receipt,expected=None):
     require(isinstance(receipt,dict) and set(receipt)=={"format","instance_sha256","model_sha256","solver","result","receipt_sha256"},
             "invalid receipt fields")
     payload={key:value for key,value in receipt.items() if key!="receipt_sha256"}
-    require(receipt["format"] in ("loadline-plan-v1","loadline-regret-v1","loadline-frontier-v1","loadline-capacity-v1") and receipt["solver"] in ("gecode","coin-bc"),"invalid receipt format")
+    require(receipt["format"] in ("loadline-plan-v1","loadline-regret-v1","loadline-frontier-v1","loadline-capacity-v1","loadline-overload-v1") and receipt["solver"] in ("gecode","coin-bc"),"invalid receipt format")
     regret=receipt["format"]=="loadline-regret-v1"
     is_frontier=receipt["format"]=="loadline-frontier-v1"
     is_capacity=receipt["format"]=="loadline-capacity-v1"
-    require(not (regret or is_frontier or is_capacity) or "scenarios" in data,"scenario receipt requires scenario instance")
+    is_overload=receipt["format"]=="loadline-overload-v1"
+    require(not (regret or is_frontier or is_capacity or is_overload) or "scenarios" in data,"scenario receipt requires scenario instance")
     require(receipt["receipt_sha256"]==sha(canonical(payload)),"receipt digest mismatch")
     require(expected is None or receipt["receipt_sha256"]==expected,"expected receipt digest mismatch")
     require(receipt["instance_sha256"]==sha(canonical(data)),"instance digest mismatch")
-    require(receipt["model_sha256"]==model_digest(data,regret,is_frontier,is_capacity),"model digest mismatch")
+    require(receipt["model_sha256"]==model_digest(data,regret,is_frontier,is_capacity,is_overload),"model digest mismatch")
     result=receipt["result"]
+    if is_overload:
+        deficit=verify_overload(data,result)
+        return {"witness_verified":True,"infeasibility_independently_proven":deficit>0,
+                "maximum_deficit_independently_proven":False,"receipt_sha256":receipt["receipt_sha256"]}
     if is_capacity:
         verify_capacity(data,result)
         return {"witness_verified":True,"optimality_independently_proven":False,
@@ -115,6 +123,11 @@ def main(argv=None):
     relief.add_argument("--solver",choices=("gecode","coin-bc"),default=os.environ.get("MZN_SOLVER","gecode"))
     relief.add_argument("--timeout",type=int,default=30)
     relief.add_argument("--max-relief",type=int,required=True)
+    cut=commands.add_parser("overload")
+    cut.add_argument("instance",type=Path)
+    cut.add_argument("--mzn",default=os.environ.get("MZN","minizinc"))
+    cut.add_argument("--solver",choices=("gecode","coin-bc"),default=os.environ.get("MZN_SOLVER","gecode"))
+    cut.add_argument("--timeout",type=int,default=30)
     paired=commands.add_parser("compare")
     paired.add_argument("instance",type=Path)
     paired.add_argument("alternative",type=Path)
@@ -145,6 +158,10 @@ def main(argv=None):
             result=capacity(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout,max_relief=args.max_relief)
             report=make_receipt(data,result,args.solver,capacity=True)
             status=0 if result["status"]=="optimal" else 3
+        elif args.command=="overload":
+            result=overload(data,mzn=args.mzn,solver=args.solver,timeout=args.timeout)
+            report=make_receipt(data,result,args.solver,overload=True)
+            status=0 if result["status"]=="overload-proven" else 3
         elif args.command=="compare":
             other=read_input(args.alternative)
             require("pools" not in data and "pools" not in other,"tariff comparison currently supports single-pool inputs")

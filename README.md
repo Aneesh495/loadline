@@ -203,3 +203,20 @@ schedule feasible; it does not establish which CPU, memory, precedence or
 power constraint caused infeasibility. The tool is a planner, not a live
 infrastructure controller. Receipt replay verifies the feasible witness
 and source binding, not independently proven optimality.
+
+### Independently checkable overload cuts
+
+`loadline overload fixtures/robust.json` searches all contiguous time windows
+and all nonempty pool subsets for a necessary resource overload. Jobs
+whose entire eligible-pool set lies in the chosen subset must run there.
+Their minimum mandatory overlap with the window, multiplied by CPU or
+memory demand, cannot exceed that subset's shared available capacity.
+A global power window is also checked. MiniZinc maximizes signed deficit
+over these choices; the host independently reconstructs each minimum
+overlap by enumerating every valid job start, not reusing the native
+endpoint formula. Positive deficit is an independently checkable
+infeasibility proof; zero or negative is only `no-overload-certificate`
+(exit 3), never feasible. This family of cuts ignores precedence and
+fragmentation and is not complete. The receipt proves a positive reported
+cut, not that the maximum deficit is independently optimal. All units
+remain modeled units, not measured energy or dispatch instructions.
