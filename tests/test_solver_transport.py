@@ -36,6 +36,29 @@ class TransportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_result(DATA,conflict)
 
+
+    def test_completed_native_result_observed_after_deadline_is_not_success(self):
+        from unittest.mock import patch
+        from transport import solve
+        for elapsed in (0.5, 1.0, 1.25):
+            clock=[0.0]
+            class Finished:
+                returncode=0
+                def __init__(self, args, stdout, stderr):
+                    stdout.write(wire().encode())
+                    stdout.flush()
+                def poll(self):
+                    clock[0]=elapsed
+                    return 0
+                def wait(self):
+                    return 0
+            with self.subTest(elapsed=elapsed), patch("transport.subprocess.Popen",Finished), patch("transport.time.monotonic",side_effect=lambda:clock[0]):
+                if elapsed>=1:
+                    with self.assertRaisesRegex(ValueError,"timeout"):
+                        solve(DATA,timeout=1)
+                else:
+                    self.assertEqual(solve(DATA,timeout=1)["solution"],SOL)
+
     def test_native_result_and_infeasible(self):
         from transport import solve
         mzn = os.environ.get("MZN","minizinc")

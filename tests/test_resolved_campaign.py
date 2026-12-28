@@ -109,6 +109,36 @@ class ResolvedNativeTests(unittest.TestCase):
             self.assertEqual(json.loads(replay.stdout)["observed_scenarios"],[2,1])
 
 class ResolvedCloseoutTests(unittest.TestCase):
+
+    def test_late_closeout_or_infeasibility_cannot_escape_shared_deadline(self):
+        from unittest.mock import patch
+        from resolved_campaign import run_resolved_campaign,rolling_input
+        for elapsed in (0.9,1.0,1.1):
+            d=manifest()|{"closeout_scenario":2};clock=[0.0];calls=[]
+            def first(data,**options):
+                clock[0]=0.1
+                return dict(status="optimal",solution=witness(data,[1,1,3],[1,2,1]))
+            def revision(data,**options):
+                calls.append(options["timeout"])
+                k=len(calls)
+                clock[0]=0.2*k if k<3 else elapsed
+                solution=witness(rolling_input(data),[1,1,min(5,3+k)],[1,2,1])|{"executed_charge":2}
+                if k==3:solution["executed_charge"]=4
+                return dict(status="optimal",solution=solution)
+            with self.subTest(elapsed=elapsed), patch("resolved_campaign.time.monotonic",side_effect=lambda:clock[0]), patch("resolved_campaign.solve_robust",side_effect=first), patch("resolved_campaign.solve_resolved",side_effect=revision):
+                if elapsed>=1:
+                    with self.assertRaisesRegex(ValueError,"campaign timeout"):
+                        run_resolved_campaign(d,timeout=1)
+                else:
+                    self.assertEqual(run_resolved_campaign(d,timeout=1)["status"],"complete")
+        clock=[0.0]
+        def late(*args,**options):
+            clock[0]=1.1
+            return dict(status="infeasible",solution=None)
+        with patch("resolved_campaign.time.monotonic",side_effect=lambda:clock[0]), patch("resolved_campaign.solve_robust",side_effect=late):
+            with self.assertRaisesRegex(ValueError,"campaign timeout"):
+                run_resolved_campaign(manifest(),timeout=1)
+
     def test_closeout_replay_binds_full_charge_and_all_starts(self):
         from resolved_campaign import stage_input,verify_resolved_campaign,rolling_input,closeout_input
         from robust_transport import ROBUST_FIELDS

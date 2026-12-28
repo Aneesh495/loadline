@@ -102,11 +102,14 @@ def solve_model(data, *, mzn, solver, timeout, model, validator, verifier):
                     if max(os.fstat(out.fileno()).st_size,os.fstat(err.fileno()).st_size)>MAX_OUTPUT:
                         raise ValueError("solver output exceeds limit")
                     time.sleep(.025)
+                require(time.monotonic()<deadline,"solver timeout, no verified result")
                 require(max(os.fstat(out.fileno()).st_size,os.fstat(err.fileno()).st_size)<=MAX_OUTPUT,
                         "solver output exceeds limit")
                 require(proc.returncode==0,"solver exited unsuccessfully")
                 out.seek(0)
-                return parse_result(data,out.read(MAX_OUTPUT+1).decode("utf-8"),validator=validator,verifier=verifier)
+                result=parse_result(data,out.read(MAX_OUTPUT+1).decode("utf-8"),validator=validator,verifier=verifier)
+                require(time.monotonic()<deadline,"solver timeout, no verified result")
+                return result
             finally:
                 if proc.poll() is None:
                     proc.kill()
