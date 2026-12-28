@@ -127,6 +127,7 @@ def run_resolved_campaign(data,*,mzn="minizinc",solver="gecode",timeout=30):
         return dict(mzn=mzn,solver=solver,timeout=min(timeout,math.ceil(remaining)))
     current=data["initial"]
     first=solve_robust(current,**options())
+    require(time.monotonic()<deadline,"resolved campaign timeout, no verified complete result")
     if first["status"]!="optimal":
         return with_closeout(data,dict(status="infeasible-initial",initial=None,stages=[],failed_revision=0))
     initial=prior=first["solution"]
@@ -134,6 +135,7 @@ def run_resolved_campaign(data,*,mzn="minizinc",solver="gecode",timeout=30):
     for index,revision in enumerate(data["revisions"],1):
         stage=stage_input(current,prior,revision)
         result=solve_resolved(stage,**options())
+        require(time.monotonic()<deadline,"resolved campaign timeout, no verified complete result")
         if result["status"]!="optimal":
             return with_closeout(data,dict(status="infeasible-revision",initial=initial,stages=stages,failed_revision=index))
         prior=result["solution"];stages.append(prior)
@@ -141,6 +143,7 @@ def run_resolved_campaign(data,*,mzn="minizinc",solver="gecode",timeout=30):
     close=None
     if "closeout_scenario" in data:
         close_result=solve_resolved(closeout_input(current,prior,data["closeout_scenario"]),**options())
+        require(time.monotonic()<deadline,"resolved campaign timeout, no verified complete result")
         require(close_result["status"]=="optimal","inconsistent final resolved witness")
         close=close_result["solution"]
     return with_closeout(data,dict(status="complete",initial=initial,stages=stages,failed_revision=None),close)

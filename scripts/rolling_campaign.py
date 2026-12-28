@@ -55,6 +55,7 @@ def run_campaign(data,*,mzn="minizinc",solver="gecode",timeout=30):
         return dict(mzn=mzn,solver=solver,timeout=min(timeout,math.ceil(remaining)))
     current=data["initial"]
     first=solve_pool(current,**options())
+    require(time.monotonic()<deadline,"campaign timeout, no verified complete result")
     if first["status"]!="optimal":
         return dict(status="infeasible-initial",initial=None,stages=[],failed_revision=0)
     initial=previous=first["solution"]
@@ -62,6 +63,7 @@ def run_campaign(data,*,mzn="minizinc",solver="gecode",timeout=30):
     for i,revision in enumerate(data["revisions"],1):
         stage=stage_input(current,previous,revision)
         result=solve_rolling(stage,**options())
+        require(time.monotonic()<deadline,"campaign timeout, no verified complete result")
         if result["status"]!="optimal":
             return dict(status="infeasible-revision",initial=initial,stages=stages,failed_revision=i)
         previous=result["solution"]
