@@ -25,6 +25,26 @@ def manifest():
     return dict(initial=original,revisions=calendars)
 
 class CampaignTests(unittest.TestCase):
+
+    def test_campaign_rejects_last_solver_result_beyond_shared_deadline(self):
+        from unittest.mock import patch
+        from rolling_campaign import run_campaign
+        for elapsed in (0.9,1.0,1.1):
+            d=manifest();clock=[0.0];calls=[]
+            def initial(data,**options):
+                clock[0]=0.1
+                return dict(status="optimal",solution=witness(data,[1,1,3],[1,2,1]))
+            def revision(data,**options):
+                calls.append(options["timeout"])
+                clock[0]=0.4 if len(calls)==1 else elapsed
+                return dict(status="optimal",solution=witness(data,[1,1,3+len(calls)],[1,2,1]))
+            with self.subTest(elapsed=elapsed), patch("rolling_campaign.time.monotonic",side_effect=lambda:clock[0]), patch("rolling_campaign.solve_pool",side_effect=initial), patch("rolling_campaign.solve_rolling",side_effect=revision):
+                if elapsed>=1:
+                    with self.assertRaisesRegex(ValueError,"campaign timeout"):
+                        run_campaign(d,timeout=1)
+                else:
+                    self.assertEqual(run_campaign(d,timeout=1)["status"],"complete")
+
     def test_manifest_rejects_retroactive_updates(self):
         from rolling_campaign import validate_campaign
         d=manifest();validate_campaign(d)
