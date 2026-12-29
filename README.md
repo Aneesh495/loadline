@@ -307,3 +307,7 @@ v0.1.0-preview tag and assets are not moved. Verify `SHA256SUMS`, extract
 `make demo-campaign`. Supported release acceptance is Linux x86-64 with
 the pinned MiniZinc 2.11.1/Gecode runtime. No macOS or arbitrary-instance
 optimality guarantee is claimed.
+
+## Native schedule atlas
+
+The public atlas presents the three bundled synthetic schedule witnesses. Build it locally with `make bootstrap`, then `MZN="$PWD/.build/runtime/bin/minizinc" python3 scripts/build_atlas.py` and `python3 -m http.server 8765 --directory web/atlas`. The build runs the pinned optimizer and original independent receipt verification before publishing. No live scheduler or arbitrary workload is exposed. Download the exact original receipts and replay them using the local CLI. Model units are abstract; the charts are not measured energy savings.
